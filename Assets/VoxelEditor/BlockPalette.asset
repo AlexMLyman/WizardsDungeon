@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1763255653975164dad3210f7fc73a96, type: 3}
+  m_Name: BlockPalette
+  m_EditorClassIdentifier: Assembly-CSharp::BlockPalette
+  blocks:
+  - name: Bricks
+    symbol: 
+    top: {fileID: 2100000, guid: 731c1d98fd3f939468a71469ff25a9b8, type: 2}
+    side: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
+    bottom: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
+    north: {fileID: 0}
+    east: {fileID: 0}
+    south: {fileID: 0}
+    west: {fileID: 0}
+  faceMaterials:
+  - {fileID: 2100000, guid: 0f326099f08feb14880367d856c6ee85, type: 2}

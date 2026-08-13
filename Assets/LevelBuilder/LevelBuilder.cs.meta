@@ -1,0 +1,13 @@
+fileFormatVersion: 2
+guid: 94e2156c958353e4599877c2690ba30b
+MonoImporter:
+  externalObjects: {}
+  serializedVersion: 2
+  defaultReferences:
+  - mapFile: {fileID: 4900000, guid: cf6d52f0b2a3c0946afd59d30a8f5eed, type: 3}
+  - palette: {fileID: 11400000, guid: 621ab0811feea424599d650a4e409b57, type: 2}
+  executionOrder: 0
+  icon: {instanceID: 0}
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
