@@ -28,20 +28,24 @@ public class EnemyBrain : MonoBehaviour
     [SerializeField] private float attackRange = 11f;
     [Tooltip("Layers that block line of sight to the player (walls) - set to Environment.")]
     [SerializeField] private LayerMask losBlockingLayers;
-    [Tooltip("Height above this enemy's pivot used for both the LOS raycast origin and the projectile's aim/spawn point - approximates chest height without needing a dedicated child transform.")]
+    [Tooltip("Height above the player's pivot to look at and aim for.")]
     [SerializeField] private float aimHeight = 1f;
 
     [Header("Windup (telegraph)")]
-    [Tooltip("How long the enemy aims/flashes before firing - the player's reaction+dash window.")]
+    [Tooltip("How long the enemy charges up before firing - the player's reaction+dash window.")]
     [SerializeField] private float windupDuration = 0.55f;
-    [SerializeField] private Color telegraphFlashColor = new Color(1f, 0.3f, 0.2f);
-    [Tooltip("Eases the telegraph flash's ramp-up (0 = start of windup, 1 = about to fire).")]
+    [Tooltip("How much the sprite's own colors brighten by the end of the windup. 1 is twice as bright.")]
+    [SerializeField] private float telegraphBrighten = 1.2f;
+    [Tooltip("Eases the telegraph's ramp-up (0 = start of windup, 1 = about to fire).")]
     [SerializeField] private AnimationCurve telegraphCurve = AnimationCurve.EaseInOut(0f, 0f, 1f, 1f);
 
     [Header("Fire")]
     [SerializeField] private EnemyProjectile projectilePrefab;
     [SerializeField] private float projectileSpeed = 14f;
     [SerializeField] private float projectileDamage = 12f;
+    [Tooltip("Where shots charge and leave from: height above this enemy's pivot, then distance in front of it towards the player.")]
+    [SerializeField] private float fireHeight = -0.35f;
+    [SerializeField] private float fireForward = 0.45f;
 
     [Header("Cooldown")]
     [Tooltip("How long after firing before this enemy can windup again.")]
@@ -52,8 +56,23 @@ public class EnemyBrain : MonoBehaviour
     public bool IsMoving { get; private set; }
     public float WalkPhase { get; private set; }
 
+    // Read by EnemySquashHop and EnemyCharge, so the visuals never keep their own attack timers.
+    public float WindupProgress => enabled && _state == State.Windup ? Mathf.Clamp01(_stateTimer / windupDuration) : 0f;
+    public float TimeSinceFired => Time.time - _firedAt;
+    public Vector3 FirePoint
+    {
+        get
+        {
+            Vector3 toPlayer = _player != null ? _player.position - transform.position : transform.forward;
+            toPlayer.y = 0f;
+            return SightPoint + toPlayer.normalized * fireForward;
+        }
+    }
+    private Vector3 SightPoint => transform.position + Vector3.up * fireHeight;
+
     private State _state;
     private float _stateTimer;
+    private float _firedAt = float.NegativeInfinity;
     private Rigidbody _rigidbody;
     private Vector3 _pointA;
     private Vector3 _pointB;
@@ -61,8 +80,7 @@ public class EnemyBrain : MonoBehaviour
     private Transform _player;
     private SpriteRenderer _sprite;
     private MaterialPropertyBlock _flashBlock;
-    private static readonly int FlashColorId = Shader.PropertyToID("_FlashColor");
-    private static readonly int FlashAmountId = Shader.PropertyToID("_FlashAmount");
+    private static readonly int BrightenId = Shader.PropertyToID("_Brighten");
 
     private void Awake()
     {
@@ -88,8 +106,8 @@ public class EnemyBrain : MonoBehaviour
 
     // Enemy.Die() disables this component to stop a mid-Windup attack from finishing on a
     // corpse - but disabling alone doesn't touch whatever flash amount was last set via the
-    // MaterialPropertyBlock, so a kill mid-telegraph left the corpse permanently tinted the
-    // telegraph color. Clearing it here (mirroring OnEnable's reset) means any disable path -
+    // MaterialPropertyBlock, so a kill mid-telegraph left the corpse permanently
+    // brightened. Clearing it here (mirroring OnEnable's reset) means any disable path -
     // death or knockback - always leaves the sprite in its normal, unflashed state.
     private void OnDisable()
     {
@@ -183,7 +201,7 @@ public class EnemyBrain : MonoBehaviour
 
     private bool InRangeAndSighted()
     {
-        Vector3 origin = transform.position + Vector3.up * aimHeight;
+        Vector3 origin = SightPoint;
         Vector3 target = _player.position + Vector3.up * aimHeight;
 
         Vector3 flatDelta = target - origin;
@@ -195,19 +213,20 @@ public class EnemyBrain : MonoBehaviour
 
     private void Fire()
     {
-        Vector3 firePoint = transform.position + Vector3.up * aimHeight;
+        Vector3 firePoint = FirePoint;
         Vector3 aimPoint = _player.position + Vector3.up * aimHeight;
         Vector3 direction = (aimPoint - firePoint).normalized;
 
         EnemyProjectile proj = Instantiate(projectilePrefab, firePoint, Quaternion.identity);
         proj.Launch(direction, projectileSpeed, projectileDamage);
+        _firedAt = Time.time;
     }
 
     private void SetFlash(float amount)
     {
         if (_sprite == null) return;
-        _flashBlock.SetColor(FlashColorId, telegraphFlashColor);
-        _flashBlock.SetFloat(FlashAmountId, amount);
+        // In steps, to match the pixel art.
+        _flashBlock.SetFloat(BrightenId, Mathf.Ceil(amount * 5f) / 5f * telegraphBrighten);
         _sprite.SetPropertyBlock(_flashBlock);
     }
 }

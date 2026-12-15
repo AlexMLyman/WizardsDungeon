@@ -36,6 +36,7 @@ An arcade-style boomer shooter: a short episode of levels beaten in sequence. It
 - **Ceiling:** dim stone slabs, so it reads as a ceiling without competing with the walls. Plain black looked unfinished. Kept for now; Alex isn't sold on any of the patterns yet.
 - **Room height:** mix 1-block (3 m) and 2-block (6 m) spaces. Two blocks leave room for a full jump; one block suits passages and low side areas.
 - **Torches, lanterns and braziers:** add life to rooms, using the 32 Rogues sprites. No Kenney candles or candelabras. No real lighting: a translucent orange halo, plus a soft orange tint on nearby tiles while black stays black. Keep the orange restrained. Other useful environment art in the 1-bit pack (`colored_packed.png`, column,row from the top left): arch 4,13; barred gate 12,11; hook 12,13.
+- **Magic glow:** shots and impacts use the same halo and tile tint as the torches, each in its own color. No glow on held weapons. Keep flames and glows restrained.
 - **Dressing:** blood, bones, slime and pentagrams from the 32x32 pack, placed by hand anywhere on floors and walls, off the grid.
 - **Hazards:** lava pits that deal damage and bounce the player back up, not instant death. Build during level design. Water is decorative for now (proposed).
 - **Height (proposed):** one floor with ledges, ramps and pits. No stacked storeys in the first release.
@@ -47,8 +48,8 @@ An arcade-style boomer shooter: a short episode of levels beaten in sequence. It
 - **Boss:** at least one.
 - **Special attack:** charged by mana. Hits many enemies for heavy damage and should feel very powerful. Exact form undecided.
 - **Dash effect:** streaks fly past opposite to the dash: outward from the middle going forward, inward going back, and across the screen with a camera lean going sideways. Forward and sideways must read completely differently. Built 2026-12-15.
-- **Phantom charge-up:** the solid red flash is overwhelming. Color should follow the sprite's own colors. (Proposed) Particles pull inward while it squashes, bright pixels heat up, then it stretches as it fires.
-- **Phantom projectile:** needs a better sprite.
+- **Phantom charge-up:** built, being tuned. Specks pull inward and a skull grows at its chest while it squashes and its own colors brighten, then it springs up as it fires. No solid color flash.
+- **Phantom projectile:** built, being tuned. A pale Kenney skull with an indigo glow and trail. Walls stop it.
 
 ## Sound (later)
 

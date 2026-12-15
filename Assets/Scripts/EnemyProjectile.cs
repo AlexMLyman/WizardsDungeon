@@ -41,14 +41,14 @@ public class EnemyProjectile : MonoBehaviour
         // never needs a Rigidbody/Collider of its own at all.
         if (Physics.SphereCast(start, radius, _travelDirection, out RaycastHit hit, step, hittableLayers, QueryTriggerInteraction.Ignore))
         {
-            HandleHit(hit.collider, hit.point);
+            HandleHit(hit.collider, hit.point, hit.normal);
             return;
         }
 
         transform.position = start + _travelDirection * step;
     }
 
-    private void HandleHit(Collider other, Vector3 hitPoint)
+    private void HandleHit(Collider other, Vector3 hitPoint, Vector3 normal)
     {
         _hasHit = true;
 
@@ -57,8 +57,13 @@ public class EnemyProjectile : MonoBehaviour
         {
             damageable.TakeDamage(_damage, hitPoint, _travelDirection, 0f);
         }
+        // Not on the player, where it would go off in front of the camera. Turned to face the surface,
+        // so its light sits just off the wall.
+        else if (hitEffect != null)
+        {
+            Instantiate(hitEffect, hitPoint, Quaternion.LookRotation(-normal));
+        }
 
-        if (hitEffect != null) Instantiate(hitEffect, hitPoint, Quaternion.identity);
         Destroy(gameObject);
     }
 }

@@ -137,10 +137,16 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GlowProp
   flame: {fileID: 7553030147221048525}
+  ownColor: 0
+  color: {r: 1, g: 1, b: 1, a: 1}
   radius: 4
   strength: 1
   flicker: 0.06
   flickerSpeed: 5
+  halo: {fileID: 5200903451008754894}
+  flashTime: 0.15
+  flashReach: 1.6
+  fadeTime: 0
   sprite: {fileID: 2087023090489889484}
   frames:
   - {fileID: -1675015851, guid: d88a6012b9c8bb34f85ca3c6bff53be7, type: 3}
@@ -233,7 +239,7 @@ SpriteRenderer:
   m_SortingOrder: 0
   m_MaskInteraction: 0
   m_Sprite: {fileID: -1675015851, guid: d88a6012b9c8bb34f85ca3c6bff53be7, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Color: {r: 0.88, g: 0.8, b: 0.72, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0

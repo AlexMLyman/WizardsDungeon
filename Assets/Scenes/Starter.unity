@@ -7789,6 +7789,80 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 385267486}
   m_Mesh: {fileID: 230125634}
+--- !u!1001 &386622526
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 627693425}
+    m_Modifications:
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalScale.z
+      value: 0.4
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6552160904876025664, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+      propertyPath: m_Name
+      value: EnemyCharge
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+--- !u!4 &386622527 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5958331313525555012, guid: f85674eee03fff94e8127b2d255a2fe7, type: 3}
+  m_PrefabInstance: {fileID: 386622526}
+  m_PrefabAsset: {fileID: 0}
 --- !u!43 &390087643
 Mesh:
   m_ObjectHideFlags: 0
@@ -13029,6 +13103,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1606753526}
+  - {fileID: 386622527}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &627693426
@@ -13050,10 +13125,10 @@ MonoBehaviour:
   attackRange: 11
   losBlockingLayers:
     serializedVersion: 2
-    m_Bits: 0
+    m_Bits: 8
   aimHeight: 1
   windupDuration: 0.55
-  telegraphFlashColor: {r: 1, g: 0.3, b: 0.2, a: 1}
+  telegraphBrighten: 1.2
   telegraphCurve:
     serializedVersion: 2
     m_Curve:
@@ -13081,6 +13156,8 @@ MonoBehaviour:
   projectilePrefab: {fileID: 4209801721443722924, guid: 1c89c52bf99818c4296c88d1d17da12e, type: 3}
   projectileSpeed: 14
   projectileDamage: 12
+  fireHeight: -0.35
+  fireForward: 0.45
   cooldownDuration: 1.75
   cooldownJitter: 0.4
 --- !u!1 &634804111
@@ -37479,6 +37556,10 @@ MonoBehaviour:
   squashStretchWhileWalking: 1
   walkSquashAmount: 0
   walkStretchAmount: 0.08
+  windupSquash: 0.22
+  windupShake: 0.05
+  fireStretch: 0.28
+  fireStretchTime: 0.25
   transitionSpeed: 10
 --- !u!65 &1606753528
 BoxCollider:
@@ -44678,7 +44759,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 32767
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 1878420982, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 27c3d5a5f03500e48afa1dd95ee8ca38, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0

@@ -21,6 +21,15 @@ public class EnemySquashHop : MonoBehaviour
     [Tooltip("How much the sprite stretches vertically (and narrows) at the top of each hop. Only used if Squash Stretch While Walking is enabled.")]
     [SerializeField] private float walkStretchAmount = 0.08f;
 
+    [Header("Attack")]
+    [Tooltip("How far the sprite squashes down, feet planted, while EnemyBrain winds up.")]
+    [SerializeField, Range(0f, 0.6f)] private float windupSquash = 0.22f;
+    [Tooltip("Side-to-side shake late in the windup, in meters.")]
+    [SerializeField] private float windupShake = 0.05f;
+    [Tooltip("How far it springs up when it fires, and how long that takes to settle.")]
+    [SerializeField, Range(0f, 0.6f)] private float fireStretch = 0.28f;
+    [SerializeField] private float fireStretchTime = 0.25f;
+
     [Header("Transition")]
     [Tooltip("How quickly scale/position blend back to their base values when switching between idle and walking.")]
     [SerializeField] private float transitionSpeed = 10f;
@@ -30,15 +39,21 @@ public class EnemySquashHop : MonoBehaviour
     private Vector3 _basePosition;
     private float _idleTimer;
 
-    // Re-anchors on every enable, so it always starts idle/walk cycles from wherever this
-    // object currently sits (e.g. after being paused for a knockback) rather than snapping
-    // back to its original spawn-time position/scale.
-    private void OnEnable()
+    // The rest pose is read once. Reading it again on every enable would keep a half-squashed pose
+    // for good if a hit interrupted the windup.
+    private void Awake()
     {
         _brain = GetComponentInParent<EnemyBrain>();
         _baseScale = transform.localScale;
         _basePosition = transform.localPosition;
-        _idleTimer = 0f;
+    }
+
+    private void OnEnable() => _idleTimer = 0f;
+
+    private void OnDisable()
+    {
+        transform.localScale = _baseScale;
+        transform.localPosition = _basePosition;
     }
 
     private void Update()
@@ -49,6 +64,8 @@ public class EnemySquashHop : MonoBehaviour
         // idle, since IsMoving/WalkPhase stop updating but keep their last value. Mirrors the
         // identical guard Billboard.UpdateFacing() already has on the same read.
         bool isWalking = _brain != null && _brain.enabled && _brain.IsMoving;
+
+        if (UpdateAttackPose()) return;
 
         if (isWalking)
         {
@@ -86,5 +103,34 @@ public class EnemySquashHop : MonoBehaviour
 
             transform.localPosition = Vector3.Lerp(transform.localPosition, _basePosition, Time.deltaTime * transitionSpeed);
         }
+    }
+
+    // Squashes down while charging, then springs up as the shot leaves. Returns false when neither
+    // is happening.
+    private bool UpdateAttackPose()
+    {
+        if (_brain == null || !_brain.enabled) return false;
+
+        float windup = _brain.WindupProgress;
+        float fired = _brain.TimeSinceFired / fireStretchTime;
+        if (windup <= 0f && fired >= 1f) return false;
+
+        float stretch, shake = 0f;
+        if (windup > 0f)
+        {
+            stretch = -windupSquash * Mathf.Sqrt(windup);
+            if (windup > 0.5f) shake = (int)(Time.time * 30f) % 2 == 0 ? windupShake : -windupShake;
+        }
+        else
+        {
+            stretch = fireStretch * (1f - fired) * Mathf.Cos(fired * Mathf.PI * 1.5f);
+        }
+
+        transform.localScale = new Vector3(_baseScale.x * (1f - stretch * 0.7f), _baseScale.y * (1f + stretch), _baseScale.z);
+        // The sprite is one unit tall around its center, so this keeps its feet on the floor.
+        Vector3 feet = Vector3.up * (_baseScale.y * stretch * 0.5f);
+        Vector3 side = transform.localRotation * Vector3.right * (shake / transform.parent.lossyScale.x);
+        transform.localPosition = _basePosition + feet + side;
+        return true;
     }
 }

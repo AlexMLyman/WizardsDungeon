@@ -1,7 +1,7 @@
 // Unlit shader for the 1-bit wall/floor tiles. The texture is only used as a mask: black texels
 // stay black and every other texel is drawn in one shared color. That color comes from the
 // EnvironmentPalette component in the scene, or from _TileColor if the scene has none.
-// Tiles near a GlowProp (torch, lantern, brazier) are tinted towards the glow color in chunky steps.
+// Tiles near a GlowSource (torch, shot, charging enemy...) are tinted towards its color in chunky steps.
 Shader "Custom/EnvironmentTile"
 {
     Properties
@@ -31,14 +31,14 @@ Shader "Custom/EnvironmentTile"
         // Set by EnvironmentPalette. w is 0 when no palette is active.
         half4 _EnvironmentColor;
 
-        // Glow color and, in w, 1 + overall strength (0 when no palette is active).
+        // Torch color and, in w, 1 + overall strength (0 when no palette is active).
         half4 _GlowColor;
 
-        // Set by GlowProp. xyz is the flame, w how far it reaches.
-        #define MAX_GLOWS 12
+        // Set by GlowSource. xyz is the flame, w how far it reaches.
+        #define MAX_GLOWS 16
         #define TEXEL 0.1875 // 3 m tile / 16 pixels
         float4 _GlowPos[MAX_GLOWS];
-        float _GlowStrength[MAX_GLOWS];
+        float4 _GlowColors[MAX_GLOWS]; // w is the strength, negative to use the torch color
         float _GlowCount;
 
         struct Attributes
@@ -77,12 +77,13 @@ Shader "Custom/EnvironmentTile"
             #pragma fragment Frag
             #pragma multi_compile_instancing
 
-            // 0..1 in five steps, one value per tile pixel.
-            half Glow(float3 ws, float3 n)
+            // Color, and 0..1 in five steps in w. One value per tile pixel.
+            half4 Glow(float3 ws, float3 n)
             {
                 // Nudged off the surface so rounding can't land on either side of it.
                 float3 p = (floor((ws + n * 0.01) / TEXEL) + 0.5) * TEXEL;
                 half glow = 0;
+                half4 sum = 0;
                 int count = (int)_GlowCount;
                 for (int i = 0; i < MAX_GLOWS; i++)
                 {
@@ -90,10 +91,11 @@ Shader "Custom/EnvironmentTile"
                     float3 toFlame = _GlowPos[i].xyz - p;
                     half g = saturate(1 - length(toFlame) / _GlowPos[i].w);
                     // Surfaces facing away stay dark, such as the far side of the wall.
-                    g = dot(toFlame, n) > 0 ? ceil(g * 5) * 0.2 * _GlowStrength[i] : 0;
+                    g = dot(toFlame, n) > 0 ? ceil(g * 5) * 0.2 * abs(_GlowColors[i].w) : 0;
                     glow = max(glow, g);
+                    sum += half4(_GlowColors[i].w < 0 ? _GlowColor.rgb : _GlowColors[i].rgb, 1) * g;
                 }
-                return glow;
+                return half4(sum.rgb / max(sum.a, 0.001), glow); // where lights overlap, colors mix
             }
 
             half4 Frag(Varyings input) : SV_Target
@@ -107,9 +109,9 @@ Shader "Custom/EnvironmentTile"
                 n = dot(n, _WorldSpaceCameraPos - input.positionWS) < 0 ? -n : n;
                 if (mask > 0 && _GlowCount > 0 && _GlowColor.w > 1)
                 {
-                    half glow = Glow(input.positionWS, n);
-                    half3 warm = _GlowColor.rgb * (0.4 + 0.6 * glow) * lerp(_Shade, 1, 0.25);
-                    color = lerp(color, warm, glow * (_GlowColor.w - 1));
+                    half4 glow = Glow(input.positionWS, n);
+                    half3 warm = glow.rgb * (0.4 + 0.6 * glow.a) * lerp(_Shade, 1, 0.25);
+                    color = lerp(color, warm, glow.a * (_GlowColor.w - 1));
                 }
                 return half4(color * mask, 1);
             }

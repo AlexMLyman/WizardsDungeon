@@ -18,6 +18,7 @@ Shader "Custom/PickupFlash"
 
         _FlashColor ("Flash Color", Color) = (1,1,1,1)
         _FlashAmount ("Flash Amount", Range(0,1)) = 0
+        _Brighten ("Brighten", Range(0,4)) = 0
     }
 
     SubShader
@@ -60,6 +61,7 @@ Shader "Custom/PickupFlash"
                 half4 _Color;
                 half4 _FlashColor;
                 half _FlashAmount;
+                half _Brighten; // lifts the sprite's own colors, for EnemyBrain's windup
             CBUFFER_END
 
             Varyings UnlitVertex(Attributes input)
@@ -76,6 +78,7 @@ Shader "Custom/PickupFlash"
             half4 UnlitFragment(Varyings input) : SV_Target
             {
                 half4 col = CommonUnlitFragment(input, input.color);
+                col.rgb *= 1 + _Brighten;
                 col.rgb = lerp(col.rgb, _FlashColor.rgb, _FlashAmount);
                 return col;
             }

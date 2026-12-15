@@ -1,4 +1,4 @@
-// The translucent disc around a flame (see GlowProp). Put it on a Quad; the size is the object's X
+// The translucent disc around a flame (see GlowSource). Put it on a Quad; the size is the object's X
 // scale. It turns itself to face the camera and moves slightly towards it, so the wall behind a torch
 // doesn't cut it in half. Drawn in chunky steps to match the pixel art.
 Shader "Custom/GlowHalo"
@@ -8,6 +8,8 @@ Shader "Custom/GlowHalo"
         _Color ("Fallback Color (no EnvironmentPalette)", Color) = (1, 0.6, 0.25, 1)
         _Opacity ("Opacity", Range(0, 1)) = 0.25
         _Pixels ("Pixels Across", Float) = 33
+        [HideInInspector] _OwnColor ("Own Color", Vector) = (0, 0, 0, 0)
+        [HideInInspector] _Intensity ("Intensity", Float) = 1
         _Pull ("Pull Towards Camera (m)", Float) = 0.8
     }
 
@@ -30,6 +32,8 @@ Shader "Custom/GlowHalo"
                 half _Opacity;
                 float _Pixels;
                 float _Pull;
+                half4 _OwnColor;  // set by GlowSource. w is 1 when used instead of the torch color
+                half _Intensity;  // set by GlowSource
             CBUFFER_END
 
             half4 _GlowColor; // set by EnvironmentPalette. w is the overall strength, plus 1 when set.
@@ -61,7 +65,8 @@ Shader "Custom/GlowHalo"
                 half a = d > 1 ? 0 : d > 0.75 ? 0.2 : d > 0.48 ? 0.4 : d > 0.25 ? 0.7 : 1;
                 half set = step(0.5, _GlowColor.w);
                 half strength = lerp(1, _GlowColor.w - 1, set);
-                return half4(lerp(_Color.rgb, _GlowColor.rgb, set), a * _Opacity * strength);
+                half3 color = lerp(lerp(_Color.rgb, _GlowColor.rgb, set), _OwnColor.rgb, _OwnColor.w);
+                return half4(color, saturate(a * _Opacity * strength * _Intensity));
             }
             ENDHLSL
         }

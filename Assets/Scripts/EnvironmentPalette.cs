@@ -2,7 +2,7 @@ using UnityEngine;
 
 /// <summary>
 /// Sets the one color every 1-bit environment tile is drawn in (see EnvironmentTile.shader), and the
-/// color and strength of the light around torches and other GlowProps.
+/// color and strength of the light around torches and other GlowSources.
 /// Put one in each level scene. Without one, tiles use the fallback color on their material.
 /// </summary>
 [ExecuteAlways]

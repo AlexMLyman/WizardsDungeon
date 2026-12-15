@@ -720,14 +720,19 @@ cleanly back to `Patrol` instead of firing blind at a stale position. "Face the 
 rotation every frame based on the camera, independent of the physics root, so aiming is purely the
 `direction` vector math fed into the projectile at fire time.
 
-The `Windup` telegraph reuses `Pickup.cs`'s exact `MaterialPropertyBlock` + `_FlashColor`/
-`_FlashAmount` pattern (same shader IDs, same `Custom/PickupFlash` material/shader), just driven
-by a ramping timer instead of a one-shot pop, and in a different color (warm red/orange vs.
-`Pickup`'s white) so "about to fire" reads as a distinct, learnable cue from "you picked something
-up." **Required** `Phantom`'s visual child to actually use the `PickupFlash` material (it was on a
-plain shared material by default, which would've made the flash silently no-op) - confirmed via a
-later dead-content audit that this is now done: `PickupFlash.mat` is assigned on `Phantom`'s
-`Visuals` child (and also on `HealthPotion`/`ManaPotion`/`Coins` pickups).
+**Windup visuals (2026-12-15)** replaced a solid red flash, which Alex found overwhelming. `EnemyBrain`
+still owns all the timing; the visuals only read `WindupProgress`, `TimeSinceFired` and `FirePoint`:
+
+- `EnemySquashHop` squashes the sprite with its feet planted, shakes it late on, then springs it up as
+  the shot leaves. It reads its rest pose once, in `Awake`, so a hit mid-windup can't leave it squashed.
+- `EnemyCharge` (the `EnemyCharge` prefab, a child of the Phantom) pulls specks in, grows a copy of the
+  shot at the fire point and builds its glow.
+- `EnemyBrain` brightens the sprite's own colors with `_Brighten` on `PickupFlash.shader`, so `Phantom`'s
+  visual child must use `PickupFlash.mat`.
+
+The shot is `PhantomShot` (was `EnemyProjectileTest`): a Kenney skull with a halo, tile light and trail,
+in indigo so it isn't confused with the player's cyan shots. Its `hittableLayers` was once Player only and
+`losBlockingLayers` was empty, so Phantoms saw and shot through walls. Both need `Environment`.
 
 **3. Performance pushback: the projectile has no Rigidbody and no Collider.** The first draft
 gave `EnemyProjectile` a real dynamic `Rigidbody` + trigger `Collider`, moved by physics and
@@ -944,8 +949,8 @@ scattered at random all looked bad. Keep placement rule-based.
 - **Dressing** (blood, bones, slime, pentagram) is placed off the grid with `Tools > Dressing`
   (`DressingWindow`). Each piece is a plain unlit SpriteRenderer under a `Dressing` object, with no
   collider. The sprite list is `Assets/VoxelEditor/DressingSet.asset`.
-- **Torch, lantern, brazier** (`Assets/Prefabs/Props`, placed from the same window): `GlowProp` plays
-  the flame frames and sends the nearest 12 flames to `EnvironmentTile.shader`, which tints tiles in
+- **Torch, lantern, brazier** (`Assets/Prefabs/Props`, placed from the same window): `GlowSource` plays
+  the flame frames and sends the nearest 16 lights to `EnvironmentTile.shader`, which tints tiles in
   chunky steps. `GlowHalo.shader` draws the halo. Color and strength are on `EnvironmentPalette`;
   reach and flicker are on each prefab. There are no shadows, so light can reach the floor of the
   room next door. Tiles are assumed to be 3 m and lined up with the world grid (`TEXEL`).
@@ -961,6 +966,21 @@ scattered at random all looked bad. Keep placement rule-based.
 - Text map import can add a ceiling block. Rooms are 2 blocks (6 m) tall by default.
 - `Assets/Scenes/LevelLook.unity` is the `Starter` layout rebuilt this way, from `Assets/VoxelEditor/LevelLook.txt`
   plus two platforms and four ramps added in code. Importing the map again removes the platforms.
+
+## Glow on shots and impacts (2026-12-15)
+
+`GlowSource` is the one script for every fake light: props, shots, impacts and the Phantom's charge. A light uses the
+torch color on `EnvironmentPalette` unless `ownColor` is on. `radius` 0 gives a halo with no tile light.
+
+- **Flame yellow** is toned down with the SpriteRenderer color on the three prop prefabs. The halo
+  doesn't use that color, so the two can be tuned separately.
+- **Held weapons have no glow at all.** Alex tried halos, then only tile light, and wanted neither.
+- **Staff sprite:** `Assets/Sprites/weapons/staff.png` is `items_61` with a redder jewel, to suit its shots.
+- **Shots** (`Tracer`, `BlueTracer`, `YellowTracer`) use `GlowHaloShot`. Amulet pellets have halos only,
+  to save lights.
+- **Impacts** stay lit while their particles last (`particles` field). The newest impact takes over the
+  light of any within 1 m, so rapid fire doesn't use up the lights.
+- `Level` dims a light and its halo together. The Phantom's charge-up uses it.
 
 ## Layers
 
