@@ -1,0 +1,39 @@
+# Wizards Dungeon
+
+First-person retro "boomer shooter" in Unity 6 (6000.5.2f1), URP. Billboarded sprite enemies and weapons, 16x16 Kenney 1-bit tiles, 3 m grid levels. Main gameplay scene: `Assets/Scenes/Starter.unity`.
+
+## Where the notes are
+
+Read the relevant part before changing a system. Update them when behavior or design changes.
+
+- `DESIGN.md`: what the game is meant to be, art direction, order of work, and open decisions. Read this first.
+- `Assets/Scripts/PROJECT_NOTES.md`: gameplay code, design decisions and their reasons, resolved bugs, working style. Long (~1,200 lines), so search its `##` headings first.
+- `Assets/level_editor_notes.md`: level-building tools and the roadmap for procedural generation, rooms, keys/locks and autotiling. Sections 3-10 are plans, not existing features.
+- `Assets/LevelBuilder/README.md`: how to use the text-map level builder.
+
+The notes can be stale; check them against the code.
+
+## Constraints that are easy to break
+
+- `Physics.autoSyncTransforms` is off. Don't write `transform` directly on an object also moved through its Rigidbody. Enemies are split into a physics root (`Rigidbody`, `Enemy`, `EnemyBrain`) and a visual child (sprite, collider, `Billboard`, `EnemySquashHop`) for this reason.
+- Only one script may write a given Transform each frame. Weapon bob scripts implement `IWeaponBob` so `Weapon` can pause them during switch slides.
+- Renaming a `[SerializeField]` field drops its Inspector values. Use `[FormerlySerializedAs]`.
+- Serialized scene and prefab values override C# defaults. Check both.
+- Camera lens and clip settings belong on the `CinemachineCamera` (`PlayerFollowCamera`), not `MainCamera`, which Cinemachine overwrites.
+- The `Weapon` layer is drawn only by `WeaponCamera`. Tracers and other world objects must not use it.
+- `VoxelLevel` data is the source of truth for voxel levels; meshes are derived from it.
+
+## Design decisions
+
+- Fully unlit: no `Light` components.
+- 1-bit environment tiles use the `Custom/EnvironmentTile` shader; `EnvironmentPalette` sets their shared color.
+- WebGL uses the `Mobile` quality level on purpose.
+- Infinite ammo. Mana is the resource, intended for special attacks that aren't built yet.
+- Enemy behavior is one state machine per enemy (`EnemyBrain`: one enum, one switch). No NavMesh.
+- `Phantom` is the only enemy being implemented. `Goblin` and `Devil`, mentioned in the notes, are out of scope and no longer in `Starter.unity`.
+
+## Working in this project
+
+- Prefer giving Inspector/Editor steps over hand-editing `.unity` or `.prefab` YAML.
+- Unsaved Editor changes aren't on disk. Ask for a save before trusting a scene file that contradicts the user.
+- Ask before removing a whole system or when scope is ambiguous.

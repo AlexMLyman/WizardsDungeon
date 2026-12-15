@@ -1,0 +1,67 @@
+# Wizards Dungeon: Design Overview
+
+Written 2026-12-15 from a conversation with Alex. This is the direction for the game. For how the code works today, see `Assets/Scripts/PROJECT_NOTES.md`.
+
+Items marked **(proposed)** were suggested by Claude and accepted as the working plan, but haven't been tested in the game.
+
+## The game
+
+An arcade-style boomer shooter: a short episode of levels beaten in sequence. It should feel fast and kinetic, closer to newer Doom than to a cover shooter. The player charges through the dungeon, and the monsters should be scared of them.
+
+**Story:** you are the king's wizard, unjustly thrown in the dungeon. Escape to save the king. An arcade-style opening a few seconds long tells this.
+
+**First release:** WebGL on itch.io. About 10 levels if they are very short, about 3 if they are longer, possibly only 1.
+
+## Platform
+
+- Desktop browsers, with keyboard and mouse or a gamepad. No phones or touch controls.
+- Everything must work on a gamepad, including every menu.
+- The game is lightweight, but smoothness comes first: don't trade away frame rate or resolution.
+
+## Art direction
+
+- **Environment:** Kenney 1-bit tiles (16x16), off-white on black. The off-white should be adjustable in one place.
+- **Enemies, items, weapons, set pieces:** colorful 32x32 sprites. The mixed pixel scale is deliberate.
+- Everything is billboarded and unlit.
+- **No frame animation by default.** Life comes from transforms (bob, sway, squash), color, particles and other juice. If a sprite comes with animation, using it is an option.
+- **Keep as is:** weapon bob and firing deformation, Shuriken weapon particles, pickup animation, camera sway, dash FOV punch.
+
+## Levels
+
+- Generated in the editor, then hand-tweaked and vetted. Players get fixed, vetted levels.
+- Goals are a mix of reaching the exit, finding keys, clearing rooms, and secrets. Don't get bogged down in key hunting.
+- **Floor:** drawn by code. Edge pieces around the border, plus scattered detail pieces that show where the floor is.
+- **Ceiling (proposed):** rooms at least 6 m tall with a plain black ceiling. The current one is too low to jump under. Nothing decorative goes on it, to avoid clutter.
+- **Torches, candles and similar props:** add life to rooms. No real or simulated lighting; the glow is faked, at most with something like a translucent orange sprite. (Proposed) Also tint nearby tiles orange in the tile shader, so the bricks warm up while black stays black.
+- **Hazards:** lava pits that deal damage and bounce the player back up, not instant death. Build during level design. Water is decorative for now (proposed).
+- **Height (proposed):** one floor with ledges, ramps and pits. No stacked storeys in the first release.
+
+## Combat
+
+- **Weapons:** the player starts with only the staff, which works like a pistol. The others are acquired along the way; how is undecided.
+- **Enemies:** about 4 types with about 4 variants each, using as much of the sprite sheet as possible. Enemies are a main source of visual variety.
+- **Boss:** at least one.
+- **Special attack:** charged by mana. Hits many enemies for heavy damage and should feel very powerful. Exact form undecided.
+- **Dash effect:** scrap the current ring of sprites. The replacement must be highly directional, so forward and sideways dashes read completely differently. (Proposed) Streaks run opposite to the movement: rushing out from the center on a forward dash, sweeping across the screen with a camera lean on a side dash.
+- **Phantom charge-up:** the solid red flash is overwhelming. Color should follow the sprite's own colors. (Proposed) Particles pull inward while it squashes, bright pixels heat up, then it stretches as it fires.
+- **Phantom projectile:** needs a better sprite.
+
+## Sound (later)
+
+Chiptune, 8-bit to 64-bit in feel. Medieval, possibly leaning toward early-Doom-style rock. Sound effects to match.
+
+## Order of work
+
+1. **Foundation:** sprite import cleanup, one-color control for the off-white, WebGL quality fix, then a test WebGL build.
+2. **Level look:** automatic floor, taller rooms.
+3. **Combat feel:** dash, then Phantom's charge-up and projectile.
+4. **Generator:** rooms and connections, then keys, secrets and room clears.
+5. **Content:** enemy types and variants, weapon pickups, special attack, boss.
+6. **Finish:** menus, sound, opening cutscene. Also WebGL performance: the first browser build (2026-12-15) worked, but the frame rate was a little low.
+
+## Undecided
+
+- What happens on death: restart the level, restart the episode, or lose a life.
+- What score is for.
+- How weapons are acquired.
+- What the special attack does.

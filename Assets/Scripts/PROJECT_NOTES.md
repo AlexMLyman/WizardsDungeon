@@ -31,9 +31,7 @@ everything uniformly 1-bit. No code implications yet, but worth knowing if level
 or rendering-treatment differences between "environment" and "character/item" sprites come
 up later — that split is now an intentional style choice, not an inconsistency to fix.
 
-The project is **not** a git repo (as of this writing). No safety net for destructive
-operations — be extra cautious with anything hard to reverse (scene file surgery,
-force-deletes), and consider suggesting `git init` at some point.
+The project is a git repo (since August 2026). Still be careful with scene file surgery.
 
 Renderer: **URP** (confirmed via `ProjectSettings/GraphicsSettings.asset`).
 
@@ -907,6 +905,22 @@ being a Transform child gives for free with zero per-frame code), assign a small
 `pieceTemplate`, and assign the object to `FirstPersonController.dashStreakVisual` in the
 Inspector. `startRadius`/`endRadius`/`viewDistance` are all placeholder defaults - expect to
 retune once it's actually visible in-game, same caveat as the pushback ring above.
+
+## Environment color, sprite imports, WebGL quality (2026-12-15)
+
+- **Tile color**: every material under `Assets/LevelBuilder/` uses `Custom/EnvironmentTile`
+  (`Assets/Shaders/`). It treats the texture as a mask: black stays black, anything else is drawn
+  in one shared color. `EnvironmentPalette.cs` sets that color. Put one in each level scene;
+  without one, tiles use the material's fallback off-white. The 45 tile images those
+  materials use are pure black and white. Colored tiles would be flattened to
+  the one color, so don't use this shader for them.
+- **Sprite imports**: `Assets/Editor/PixelArtImporter.cs` gives new textures under
+  `Assets/Sprites`, `Assets/kenney` and `Assets/UI` crisp settings on first import only. Existing
+  sheets and effect packs under `Assets/Sprites` were corrected by hand. Unused duplicates under
+  `Assets/kenney` and `Assets/UI/PNG/Double` still have blurry settings.
+- **WebGL quality**: WebGL uses the `Mobile` quality level on purpose. Its render scale is now 1
+  (was 0.8) and shadows are off. The `PC` level also copies depth and opaque textures every frame,
+  which this game doesn't use.
 
 ## Layers
 
