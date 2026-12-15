@@ -19,6 +19,8 @@ public class Pickup : MonoBehaviour
     [SerializeField] private float manaAmount = 0f;
     [Tooltip("Score this pickup grants. 0 = doesn't affect score.")]
     [SerializeField] private int scoreAmount = 0;
+    [Tooltip("This is a key for a KeyDoor.")]
+    [SerializeField] private bool isKey = false;
 
     // This object's own Collider doubles as the magnet-detection range - size it slightly
     // larger than the sprite. On entry the pickup flies to the player's camera instead of
@@ -138,7 +140,7 @@ public class Pickup : MonoBehaviour
         if (healthAmount > 0f && playerStats.HasRoomForHealth()) return true;
         if (armorAmount > 0f && playerStats.HasRoomForArmor()) return true;
         if (manaAmount > 0f && playerStats.HasRoomForMana()) return true;
-        if (scoreAmount > 0) return true;
+        if (scoreAmount > 0 || isKey) return true;
         return false;
     }
 
@@ -154,6 +156,12 @@ public class Pickup : MonoBehaviour
         if (armorAmount > 0f && playerStats.AddArmor(armorAmount)) grantedAnything = true;
         if (manaAmount > 0f && playerStats.AddMana(manaAmount)) grantedAnything = true;
         if (scoreAmount > 0 && playerStats.AddScore(scoreAmount)) grantedAnything = true;
+
+        if (isKey)
+        {
+            playerStats.AddKey();
+            grantedAnything = true;
+        }
 
         return grantedAnything;
     }

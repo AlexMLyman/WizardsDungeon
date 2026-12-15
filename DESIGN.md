@@ -22,6 +22,7 @@ An arcade-style boomer shooter: a short episode of levels beaten in sequence. It
 
 - **Environment and particle effects:** Kenney 1-bit tiles (16x16). The environment is off-white on black, adjustable in one place (`EnvironmentPalette`).
 - **Enemies, items, weapons, props and dressing:** colorful 32x32 sprites from 32 Rogues. Don't use Kenney pieces for props. The mixed pixel scale is deliberate.
+- **Color means you can interact with it.** Anything off-white on black can't be interacted with. The reverse isn't strict: a few colored things, such as torches, are only decoration.
 - Everything is billboarded and unlit.
 - **No frame animation by default.** Life comes from transforms (bob, sway, squash), color, particles and other juice. If a sprite comes with animation, using it is an option.
 - **Keep as is:** weapon bob and firing deformation, Shuriken weapon particles, pickup animation, camera sway, dash FOV punch.
@@ -32,7 +33,8 @@ An arcade-style boomer shooter: a short episode of levels beaten in sequence. It
 - Goals are a mix of reaching the exit, finding keys, clearing rooms, and secrets. Don't get bogged down in key hunting.
 - **Rooms:** the generator sticks rooms together: mostly big ones, each with its own layout and floor heights, with a few small ones between. Rooms worth keeping can be locked so regenerating leaves them alone. A room is what connects levels and enemies: it knows its floor space, doorways and role.
 - **Sightlines stay short,** so whole rooms can be switched off when the player isn't near them, if performance needs it.
-- **Locked-room fights:** doors shut until the room is clear, now and then, never by default.
+- **Locked-room fights:** doors shut until the room is clear, now and then, never by default. Built: one per level, behind red gates with a skull.
+- **Key doors:** a square brown door with a gold lock that slides up, opened with a gold key found earlier. At most one per level. Key doors and fight gates must look clearly different, and both are in color.
 - **Never hunt for the last enemy.** Whenever killing everything is required, stragglers teleport near the player. Being locked in is fine; five minutes of searching is not.
 - **Floor:** drawn by code. Edge pieces around the border, plus scattered detail pieces that show where the floor is.
 - **Stay on the 16x16 grid.** Repeat simple Kenney tiles with plain, regular spacing, like an 80s or 90s game. Change them only as much as tiling needs.

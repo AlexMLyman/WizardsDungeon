@@ -49,7 +49,7 @@ public class FirstPersonController : MonoBehaviour
     [Tooltip("The gravity multiplier to use during the gentle fall period. 1.0 is normal gravity.")]
     public float gentleFallMultiplier = 1.0f;
     public float coyoteTime = 0.15f;           
-    private float lastGroundedTime = -99f;
+    private float lastGroundedTime = -99f; // reset by anything that throws the player up, so it only counts after stepping off
 
     [Space(10)]
     public float JumpTimeout = 0.1f;
@@ -426,6 +426,7 @@ private void FixedUpdate()
     if (!wasGrounded && Grounded ){
         _airDashesUsed = 0;
     }
+    if (Grounded && _verticalVelocity <= 0f) lastGroundedTime = Time.time;
 
     if (_isLockedInLaunch){
         _launchLockTimer -= Time.fixedDeltaTime;
@@ -691,6 +692,8 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
         if (canJump && _jumpTimeoutDelta <= 0.01f){
             _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
             _jumpTimeoutDelta = JumpTimeout;
+            jumpBufferCounter = 0f;
+            lastGroundedTime = -99f;
         }
 
         //fall
@@ -840,6 +843,7 @@ private void Move()
         _airDashesUsed = 0;
         _dashCooldownTimer = 0f;
         jumpBufferCounter = 0f;
+        lastGroundedTime = -99f;
         _verticalVelocity = Mathf.Sqrt(2f * lava.settings.bounceHeight * -Gravity * riseGravityMultiplier);
         lava.Splash(transform.position);
         if (playerStats != null) playerStats.TakeDamage(lava.settings.damage, transform.position, Vector3.up, 0f);
@@ -1152,6 +1156,7 @@ private void CameraRotation()
         // Set the state flags
         _isLockedInLaunch = true;
         _launchLockTimer = lockTime;
+        lastGroundedTime = -99f;
         _airDashesUsed = 0; // Reset air dashes so the player can dash after the launch
     }
 

@@ -12,6 +12,9 @@ public class PlayerStatsHUD : MonoBehaviour
     [SerializeField] private TMP_Text manaText;
     [SerializeField] private TMP_Text scoreText;
 
+    [Tooltip("Shown while the player has a key.")]
+    [SerializeField] private GameObject keyIcon;
+
     [Header("Format")]
     [Tooltip("If true, shows \"current/max\" (e.g. 75/100). If false, shows just the current value.")]
     [SerializeField] private bool showMaxValue = true;
@@ -28,6 +31,12 @@ public class PlayerStatsHUD : MonoBehaviour
     {
         if (manaText == null) return;
         manaText.text = showMaxValue ? $"{current:0}/{max:0}" : $"{current:0}";
+    }
+
+    // Wire to PlayerStats.onKeysChanged
+    public void UpdateKeys(int keys)
+    {
+        if (keyIcon != null) keyIcon.SetActive(keys > 0);
     }
 
     // Wire to PlayerStats.onScoreChanged

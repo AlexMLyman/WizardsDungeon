@@ -21,6 +21,7 @@ public class LevelNav : MonoBehaviour
     private const float MaxStep = 0.6f; // bigger height differences are drops or walls
 
     private readonly HashSet<Vector3Int> _floor = new HashSet<Vector3Int>();
+    private readonly HashSet<Vector3Int> _shut = new HashSet<Vector3Int>(); // doorways with a shut door in them
     private readonly HashSet<Vector3Int> _lava = new HashSet<Vector3Int>(); // the cells above it
     // Both cells of each ramp, with its low end and the way it climbs.
     private readonly Dictionary<Vector3Int, (Vector3Int low, Vector3Int climb)> _ramps =
@@ -32,6 +33,7 @@ public class LevelNav : MonoBehaviour
     private VoxelLevel _level;
     private Transform _player;
     private Vector3Int _playerCell;
+    private bool _doorMoved;
 
     private void Awake()
     {
@@ -76,12 +78,14 @@ public class LevelNav : MonoBehaviour
         }
 
         Vector3Int cell = CellAt(_player.position);
-        if (_toPlayer.Count > 0 && cell == _playerCell) return;
+        if (_toPlayer.Count > 0 && cell == _playerCell && !_doorMoved) return;
         _playerCell = cell;
         Room room = RoomAt(_player.position);
         if (room != null) PlayerRoom = room;
 
-        if (_lava.Contains(cell)) return; // in mid-air over it, so they keep heading for where the player was
+        // In mid-air over lava, or up against a shut door, so they keep heading for where the player was.
+        if (_lava.Contains(cell) || _shut.Contains(cell)) return;
+        _doorMoved = false;
         _toPlayer.Clear();
         if (!IsWalkable(cell)) return;
         _toPlayer[cell] = 0;
@@ -95,12 +99,12 @@ public class LevelNav : MonoBehaviour
             foreach (var d in Sides)
             {
                 Vector3Int below = c + d + Vector3Int.down;
-                if (_floor.Contains(below) && _toPlayer.TryAdd(below, _toPlayer[c] + 1)) _queue.Enqueue(below);
+                if (IsFloor(below) && _toPlayer.TryAdd(below, _toPlayer[c] + 1)) _queue.Enqueue(below);
 
                 Vector3Int across = c + d;
                 int width = 1;
                 for (; _lava.Contains(across); across += d) width++;
-                if (width > 1 && _floor.Contains(across) && _toPlayer.TryAdd(across, _toPlayer[c] + width)) _queue.Enqueue(across);
+                if (width > 1 && IsFloor(across) && _toPlayer.TryAdd(across, _toPlayer[c] + width)) _queue.Enqueue(across);
             }
         SpreadOut();
     }
@@ -115,7 +119,8 @@ public class LevelNav : MonoBehaviour
         }
     }
 
-    private bool IsWalkable(Vector3Int cell) => _floor.Contains(cell) || _ramps.ContainsKey(cell);
+    private bool IsFloor(Vector3Int cell) => _floor.Contains(cell) && !_shut.Contains(cell);
+    private bool IsWalkable(Vector3Int cell) => IsFloor(cell) || _ramps.ContainsKey(cell);
 
     // The cell you get to by walking one cell in a direction, which may be up or down a ramp.
     private bool TryWalk(Vector3Int c, Vector3Int d, out Vector3Int next)
@@ -125,11 +130,11 @@ public class LevelNav : MonoBehaviour
         {
             bool atLow = c == ramp.low;
             if (d == ramp.climb) { if (!atLow) next += Vector3Int.up; }
-            else if (d == -ramp.climb) { if (atLow) return _floor.Contains(next); }
+            else if (d == -ramp.climb) { if (atLow) return IsFloor(next); }
             else return _ramps.TryGetValue(next, out var twin) && twin.climb == ramp.climb && twin.low == ramp.low + d;
             return IsWalkable(next);
         }
-        if (_floor.Contains(next)) return true;
+        if (IsFloor(next)) return true;
         if (_ramps.TryGetValue(next, out ramp)) return next == ramp.low && d == ramp.climb;
         next += Vector3Int.down;
         return _ramps.TryGetValue(next, out ramp) && next != ramp.low && d == -ramp.climb;
@@ -190,6 +195,40 @@ public class LevelNav : MonoBehaviour
             else if (fitted) return false;
         }
         return true;
+    }
+
+    /// <summary>Doors call this so that enemies treat a shut one as a wall.</summary>
+    public void SetShut(Vector3 doorway, bool shut)
+    {
+        Vector3Int cell = Vector3Int.FloorToInt(transform.InverseTransformPoint(doorway + Vector3.up * 0.2f) / _level.cellSize);
+        if (shut ? _shut.Add(cell) : _shut.Remove(cell)) _doorMoved = true;
+    }
+
+    /// <summary>Is this over the room's own floor? Its doorways don't count.</summary>
+    public bool IsInside(Room room, Vector3 position)
+        => room.Contains(Vector3Int.FloorToInt(transform.InverseTransformPoint(position) / _level.cellSize));
+
+    /// <summary>
+    /// A free bit of floor in a room, about this far from the player, in sight of them if possible, and
+    /// with a way to walk to them.
+    /// </summary>
+    public bool TryFindSpot(Room room, Vector3 player, float distance, out Vector3 spot)
+    {
+        spot = default;
+        float best = float.MaxValue;
+        foreach (var cell in _floor)
+        {
+            if (!room.Contains(cell) || !_toPlayer.ContainsKey(cell) || _ramps.ContainsKey(cell)) continue;
+            Vector3 at = transform.TransformPoint(new Vector3(cell.x + 0.5f, cell.y, cell.z + 0.5f) * _level.cellSize);
+            float away = Vector3.Distance(at, player), score = Mathf.Abs(away - distance) + Random.value * 2f;
+            if (away < 4f) score += 50f; // only if there's nowhere else
+            if (Physics.CheckSphere(at + Vector3.up * 1.2f, 1f, LayerMask.GetMask("Enemy"))) score += 20f;
+            if (Physics.Linecast(player + Vector3.up * 1.5f, at + Vector3.up * 1.2f, LayerMask.GetMask("Environment"))) score += 10f;
+            if (score >= best) continue;
+            best = score;
+            spot = at;
+        }
+        return best < float.MaxValue;
     }
 
     public bool IsOverLava(Vector3 position) => _lava.Contains(CellAt(position));

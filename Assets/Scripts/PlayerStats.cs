@@ -29,6 +29,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
     public UnityEvent<float, float> onArmorChanged;
     public UnityEvent<float, float> onManaChanged;
     public UnityEvent<int> onScoreChanged;
+    public UnityEvent<int> onKeysChanged;
 
     private FirstPersonController _controller;
 
@@ -188,8 +189,32 @@ public class PlayerStats : MonoBehaviour, IDamageable
     }
     #endregion
 
+    #region Keys
+    private int _keys;
+
+    public void AddKey() => SetKeys(_keys + 1);
+
+    /// <summary>False if the player has no key.</summary>
+    public bool UseKey()
+    {
+        if (_keys == 0) return false;
+        SetKeys(_keys - 1);
+        return true;
+    }
+
+    /// <summary>Keys don't carry over to another level.</summary>
+    public void DropKeys() => SetKeys(0);
+
+    private void SetKeys(int keys)
+    {
+        _keys = keys;
+        onKeysChanged.Invoke(_keys);
+    }
+    #endregion
+
     public void UpdateAllUI()
     {
+        onKeysChanged.Invoke(_keys);
         onHealthChanged.Invoke(_currentHealth, maxHealth);
         onArmorChanged.Invoke(_currentArmor, maxArmor);
         onManaChanged.Invoke(_currentMana, maxMana);

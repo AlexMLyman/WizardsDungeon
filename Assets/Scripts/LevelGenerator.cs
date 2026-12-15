@@ -29,6 +29,12 @@ public class LevelGenerator : MonoBehaviour
     [Tooltip("How often rooms that happen to touch get an extra doorway, which makes loops.")]
     [SerializeField, Range(0f, 1f)] private float loopChance = 0.6f;
 
+    [Header("Locks")]
+    [Tooltip("How often the way to the exit has a locked door in it, with its key in an earlier room.")]
+    [SerializeField, Range(0f, 1f)] private float keyDoorChance = 0.6f;
+    [Tooltip("Rooms that lock the player in until every enemy is dead.")]
+    [SerializeField, Range(0, 4)] private int lockedRooms = 1;
+
     [Header("Blocks (index in the palette)")]
     [SerializeField] private int wallBlock = 0;
     [SerializeField] private int floorBlock = 1;
@@ -47,6 +53,12 @@ public class LevelGenerator : MonoBehaviour
     [SerializeField] private GameObject health;
     [Tooltip("Left in dead ends, along with health.")]
     [SerializeField] private GameObject treasure;
+
+    [SerializeField] private GameObject key;
+    [SerializeField] private GameObject keyDoor;
+    [SerializeField] private GameObject fightGate;
+    [Tooltip("Where an enemy disappears and reappears when it's brought back into a locked room.")]
+    [SerializeField] private GameObject teleportEffect;
 
     [Header("Testing")]
     [Tooltip("Shows the seed on screen while playing, so good levels can be noted down.")]
@@ -103,6 +115,10 @@ public class LevelGenerator : MonoBehaviour
     private Dictionary<Vector2Int, (int floor, int ceiling)> _open;
     private readonly HashSet<Vector2Int> _lava = new HashSet<Vector2Int>(); // level cells
     private int _exitIndex;
+    private int _keyRoom; // -1 if this level has no key
+    private Vector2Int _keyDoorCell;
+    private readonly List<int> _locked = new List<int>(); // rooms that lock the player in
+    private readonly List<Room> _rooms = new List<Room>();
     private bool _nextRequested;
 
     private static readonly Vector2Int[] Sides = { Vector2Int.right, Vector2Int.up, Vector2Int.left, Vector2Int.down };
@@ -201,6 +217,8 @@ public class LevelGenerator : MonoBehaviour
         if (steps[_exitIndex] < 3) return false;
 
         AddLoops();
+        ChooseKeyDoor();
+        ChooseLockedRooms();
         Carve();
         return true;
     }
@@ -506,6 +524,82 @@ public class LevelGenerator : MonoBehaviour
             }
     }
 
+    // The rooms from the start to the exit by the shortest way.
+    private List<int> PathToExit()
+    {
+        var steps = StepsFromStart();
+        var path = new List<int> { _exitIndex };
+        while (path[0] != 0) path.Insert(0, NeighborNearerStart(path[0], steps));
+        return path;
+    }
+
+    private int NeighborNearerStart(int room, int[] steps) => _plans[room].links.Find(n => steps[n] == steps[room] - 1);
+
+    // Rooms that can be reached from the start without going through one doorway.
+    private HashSet<int> ReachWithout(int a, int b)
+    {
+        var reached = new HashSet<int> { 0 };
+        var queue = new Queue<int>();
+        queue.Enqueue(0);
+        while (queue.Count > 0)
+        {
+            int i = queue.Dequeue();
+            foreach (int n in _plans[i].links)
+                if (!(i == a && n == b) && !(i == b && n == a) && reached.Add(n)) queue.Enqueue(n);
+        }
+        return reached;
+    }
+
+    // Locks a doorway that there's no way around, and puts the key on the near side of it, best of all in
+    // a side room or somewhere that takes a jump to reach.
+    private void ChooseKeyDoor()
+    {
+        _keyRoom = -1;
+        if (!Chance(keyDoorChance)) return;
+        List<int> path = PathToExit();
+        float best = -1f;
+        for (int i = 0; i + 1 < path.Count; i++)
+        {
+            int a = path[i], b = path[i + 1];
+            HashSet<int> near = ReachWithout(a, b);
+            if (near.Contains(_exitIndex)) continue; // a loop goes round it
+            for (int r = 1; r < _plans.Count; r++)
+            {
+                if (_plans[r].passage || !near.Contains(r)) continue;
+                float score = (path.Contains(r) ? 0f : 4f) + (_plans[r].perch.Count > 0 ? 2f : 0f) + (r != a ? 1f : 0f)
+                    + (float)_random.NextDouble();
+                if (score <= best) continue;
+                best = score;
+                _keyRoom = r;
+                _keyDoorCell = _plans[a].doors[_plans[a].links.IndexOf(b)];
+            }
+        }
+    }
+
+    private void ChooseLockedRooms()
+    {
+        _locked.Clear();
+        List<int> path = PathToExit();
+        for (int n = 0; n < lockedRooms; n++)
+        {
+            int pick = -1;
+            float best = -1f;
+            for (int i = 1; i < _plans.Count; i++)
+            {
+                Plan p = _plans[i];
+                if (p.passage || p.layout == Layout.Small || i == _exitIndex || _locked.Contains(i)) continue;
+                if (_keyRoom >= 0 && p.doors.Contains(_keyDoorCell)) continue; // one door to a doorway
+                if (p.links.Exists(l => _locked.Contains(l))) continue;
+                float score = (path.Contains(i) ? 2f : 0f) + (p.links.Count > 1 ? 1f : 0f) + (float)_random.NextDouble();
+                if (score <= best) continue;
+                best = score;
+                pick = i;
+            }
+            if (pick < 0) return;
+            _locked.Add(pick);
+        }
+    }
+
     private static Vector2Int DirectionTo(RectInt a, RectInt b)
         => a.xMax < b.xMin ? Vector2Int.right : b.xMax < a.xMin ? Vector2Int.left
             : a.yMax < b.yMin ? Vector2Int.up : Vector2Int.down;
@@ -577,6 +671,7 @@ public class LevelGenerator : MonoBehaviour
     private void AddRooms()
     {
         Transform root = NewChild(RoomsName);
+        _rooms.Clear();
         for (int i = 0; i < _plans.Count; i++)
         {
             Plan p = _plans[i];
@@ -586,6 +681,7 @@ public class LevelGenerator : MonoBehaviour
             go.transform.SetParent(root, false);
             go.transform.localPosition = Vector3.up * (p.floor * GetComponent<VoxelLevel>().cellSize);
             var room = go.AddComponent<Room>();
+            _rooms.Add(room);
             room.role = role;
             room.areas.Add(p.rect);
             room.doors.AddRange(p.doors);
@@ -595,6 +691,7 @@ public class LevelGenerator : MonoBehaviour
     private void AddContents(VoxelLevel level)
     {
         Transform root = NewChild(ContentsName);
+        if (_keyRoom >= 0) PlaceDoor(keyDoor, _keyDoorCell, root, level);
         for (int i = 0; i < _plans.Count; i++)
         {
             Plan p = _plans[i];
@@ -604,19 +701,26 @@ public class LevelGenerator : MonoBehaviour
 
             // Everything goes as far as it can from the doorways and from what is already there.
             var taken = new List<Vector2Int>(p.doors);
-            void Put(GameObject prefab, float height)
+            GameObject Put(GameObject prefab, float height)
             {
                 Vector2Int cell = FarthestCell(p, taken);
                 taken.Add(cell);
-                PutAt(prefab, cell, height);
+                return PutAt(prefab, cell, height);
             }
-            void PutAt(GameObject prefab, Vector2Int cell, float height)
+            GameObject PutAt(GameObject prefab, Vector2Int cell, float height)
                 => Spawn(prefab, World(level, cell, p.FloorAt(cell) * level.cellSize + height), Quaternion.identity, root);
 
             if (i == _exitIndex) Put(exit, 0f);
+            if (i == _keyRoom && p.perch.Count == 0) Put(key, PivotHeight(key));
 
             int enemies = Mathf.Max(1, Mathf.RoundToInt(OpenCells(p) / cellsPerEnemy));
-            for (int n = 0; n < enemies; n++) Put(enemy, enemyHeight);
+            var placed = new List<Enemy>();
+            for (int n = 0; n < enemies; n++)
+            {
+                GameObject e = Put(enemy, enemyHeight);
+                if (e != null) placed.Add(e.GetComponent<Enemy>());
+            }
+            if (_locked.Contains(i)) AddGates(i, placed, root, level);
 
             // Something for looking into dead ends, and a potion halfway along.
             bool deadEnd = p.links.Count == 1 && i != _exitIndex;
@@ -629,12 +733,38 @@ public class LevelGenerator : MonoBehaviour
                     int best = 0;
                     for (int s = 1; s < spots.Count; s++)
                         if (FromMiddle(p, spots[s]) < FromMiddle(p, spots[best])) best = s;
-                    PutAt(treasure, spots[best] + p.rect.min, PivotHeight(treasure));
+                    PutAt(n == 0 && i == _keyRoom ? key : treasure, spots[best] + p.rect.min, PivotHeight(n == 0 && i == _keyRoom ? key : treasure));
                     spots.RemoveAt(best);
                 }
             }
             else if (deadEnd) Put(treasure, PivotHeight(treasure));
         }
+    }
+
+    private GameObject PlaceDoor(GameObject prefab, Vector2Int cell, Transform root, VoxelLevel level)
+    {
+        bool alongX = _open.ContainsKey(cell + Vector2Int.right) && _open.ContainsKey(cell + Vector2Int.left);
+        return Spawn(prefab, World(level, cell, _open[cell].floor * level.cellSize), Quaternion.Euler(0f, alongX ? 90f : 0f, 0f), root);
+    }
+
+    // A gate in every doorway. The one you come in by stands open until you're inside.
+    private void AddGates(int index, List<Enemy> enemies, Transform root, VoxelLevel level)
+    {
+        Plan p = _plans[index];
+        int wayIn = p.links.IndexOf(NeighborNearerStart(index, StepsFromStart()));
+        var gates = new List<Door>();
+        for (int i = 0; i < p.doors.Count; i++)
+        {
+            GameObject go = PlaceDoor(fightGate, p.doors[i], root, level);
+            if (go == null) return;
+            var door = go.GetComponent<Door>();
+            if (i == wayIn) door.SetStartsOpen(true);
+#if UNITY_EDITOR
+            if (!Application.isPlaying) UnityEditor.PrefabUtility.RecordPrefabInstancePropertyModifications(door);
+#endif
+            gates.Add(door);
+        }
+        _rooms[index].gameObject.AddComponent<LockedRoom>().Setup(gates, enemies, teleportEffect);
     }
 
     private static float FromMiddle(Plan p, Vector2Int cell)
@@ -662,7 +792,9 @@ public class LevelGenerator : MonoBehaviour
         if (body != null) body.enabled = false;
         player.transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing));
         if (body != null) body.enabled = true;
-        if (Application.isPlaying) player.GetComponent<FirstPersonController>().FaceForward();
+        if (!Application.isPlaying) return;
+        player.GetComponent<FirstPersonController>().FaceForward();
+        if (player.TryGetComponent(out PlayerStats stats)) stats.DropKeys();
     }
 
     // A torch on each wall, or on two walls of a small room, as near the middle as there is clear wall.
@@ -734,17 +866,17 @@ public class LevelGenerator : MonoBehaviour
         return go.transform;
     }
 
-    private static void Spawn(GameObject prefab, Vector3 position, Quaternion rotation, Transform parent)
+    private static GameObject Spawn(GameObject prefab, Vector3 position, Quaternion rotation, Transform parent)
     {
-        if (prefab == null) return;
+        if (prefab == null) return null;
 #if UNITY_EDITOR
         if (!Application.isPlaying)
         {
             var linked = (GameObject)UnityEditor.PrefabUtility.InstantiatePrefab(prefab, parent);
             linked.transform.SetPositionAndRotation(position, rotation);
-            return;
+            return linked;
         }
 #endif
-        Instantiate(prefab, position, rotation, parent);
+        return Instantiate(prefab, position, rotation, parent);
     }
 }

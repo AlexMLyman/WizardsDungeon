@@ -120,6 +120,17 @@ public class EnemyBrain : MonoBehaviour
         SetFlash(0f);
     }
 
+    /// <summary>Puts it on a spot on the floor somewhere else, awake.</summary>
+    public void Teleport(Vector3 ground)
+    {
+        LevelNav nav = LevelNav.Current;
+        if (_pivotHeight < 0f) _pivotHeight = _rigidbody.position.y - nav.GroundHeight(_rigidbody.position);
+        ground.y += _pivotHeight;
+        transform.position = _rigidbody.position = _home = _target = ground;
+        Physics.SyncTransforms(); // so the next one to teleport doesn't pick the same spot
+        Wake();
+    }
+
     /// <summary>Notices the player, for good.</summary>
     public void Wake()
     {

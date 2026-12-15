@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody))]
@@ -63,6 +64,7 @@ public class Enemy : MonoBehaviour, IDamageable
 
     private float _health;
     private bool _isDead;
+    public bool IsDead => _isDead;
     private Rigidbody _rigidbody;
     private EnemySquashHop _squashHop;
     private EnemyBrain _brain;
@@ -82,6 +84,11 @@ public class Enemy : MonoBehaviour, IDamageable
     private Vector3 _velocity; // just before the latest physics step, so not yet changed by an impact
     private float _roll; // how far it had turned when it hit
     private Lava _lava; // what it fell into
+
+    private const float PileGap = 0.012f; // between bodies lying over each other, so they don't flicker
+    private static readonly List<Enemy> Lying = new List<Enemy>();
+    private Vector3 _lyingOn, _lyingNormal;
+    private int _pile; // how many bodies are under this one
 
     private void Awake()
     {
@@ -250,6 +257,7 @@ public class Enemy : MonoBehaviour, IDamageable
         ContactPoint contact = collision.GetContact(0);
         bool isWall = Mathf.Abs(contact.normal.y) < groundNormalThreshold;
         // Brushing along a wall doesn't count, only flying into one.
+        if (isWall && collision.collider.GetComponentInParent<Door>() != null) return; // it would be left hanging when the door opens
         if (isWall && (!splatOnWalls || Vector3.Dot(_velocity, contact.normal) > -splatSpeed)) return;
         if (!isWall && _hitWall && _contactTime == Time.fixedTime) return; // hit both at once: the wall counts
         _hitWall = isWall;
@@ -410,7 +418,22 @@ public class Enemy : MonoBehaviour, IDamageable
 
     // Overriding the root directly is safe: the Rigidbody is kinematic by now and nothing else drives it.
     private void Place(Vector3 point, Vector3 normal, float yaw)
-        => transform.SetPositionAndRotation(point + normal * groundClearance, FlatAgainst(normal, yaw));
+    {
+        // On top of any body already lying here on the same surface.
+        _pile = 0;
+        foreach (var other in Lying)
+        {
+            Vector3 apart = other._lyingOn - point;
+            if (apart.sqrMagnitude < 9f && Mathf.Abs(Vector3.Dot(apart, normal)) < 0.5f && Vector3.Dot(other._lyingNormal, normal) > 0.9f)
+                _pile = Mathf.Max(_pile, other._pile + 1);
+        }
+        _lyingOn = point;
+        _lyingNormal = normal;
+        Lying.Add(this);
+        transform.SetPositionAndRotation(point + normal * (groundClearance + _pile * PileGap), FlatAgainst(normal, yaw));
+    }
+
+    private void OnDestroy() => Lying.Remove(this);
 
     private Quaternion FlatAgainst(Vector3 normal, float yaw)
     {

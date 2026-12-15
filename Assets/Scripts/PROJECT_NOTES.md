@@ -713,6 +713,8 @@ layouts and heights followed after the first playtest.
   Tried and rejected: tumbling until still (hard to tell who was dead), darkening corpses, just falling
   over on the spot (no momentum), spinning every body (silly), and tipping at
   a steady speed to a fixed angle (slow, no impact). This replaces the settling described under "Enemy system" above.
+- **Piles of bodies:** each body lies 1.2 cm above any already there (`Place`), and the `PickupFlash` shader
+  skips empty pixels. Without both, overlapping bodies flickered and cut holes in each other.
 - **Weapon kick** (`impactForce`, set on each weapon in each scene): shotgun 225, staff 100, machine gun 60,
   which throw a body at 45, 20 and 12 m/s. `hitForceMultiplier` on enemies sets the shove from hits that
   don't kill.
@@ -737,7 +739,26 @@ layouts and heights followed after the first playtest.
   `hitForceMultiplier` hardly affects the kick.
 - **Look:** `Custom/Lava` slides two copies of a noise texture past each other a whole pixel at a time and
   splits the sum into four flat colors. Too much black crust reads as safe floor.
-- Coyote time doesn't work: `lastGroundedTime` is never set. Noticed while testing jumps over lava, not changed.
+- Coyote time: `lastGroundedTime` was never set, so it did nothing until 2026-12-15. It now counts for 0.15 s
+  after stepping off a ledge, and never after a jump, launch or lava bounce, so it can't give a double jump.
+
+## Doors, keys and locked rooms (2026-12-15)
+
+- **`Door`** is something solid filling one doorway that slides up out of the way. While shut, `LevelNav` treats
+  the doorway as a wall, so enemies neither walk through nor plan routes through it. Bodies don't stick to
+  doors, because they'd be left hanging when it opens.
+- **`KeyDoor`** (prefab `KeyDoor`: square brown door, gold lock) opens when the player comes within about 2 m with a
+  key, early enough to run straight through. Without one it rattles and shows a key. The key is used up.
+- **Keys** are a `Pickup` with `isKey` on. `PlayerStats` counts them, `PlayerStatsHUD` shows an icon at the
+  top right (wired up in `Generated` only), and they don't carry over to the next level.
+- **`LockedRoom`** sits on a `Room` (prefab `FightGate`: red bars with a skull). The way in stands open and the
+  other gates start shut. Once the player is inside they all shut, the room's enemies wake, and any that
+  wandered off teleport back. With two or fewer left, if the player sees none of them for 5 seconds they
+  teleport to about 8 m away. Gates open 0.6 s after the last kill.
+- **Generator:** one locked room per level (`lockedRooms`) and a key door in about 60% (`keyDoorChance`). The key
+  door only goes where there's no way round it, with the key on the near side, preferably in a side room or
+  somewhere that takes a jump. A doorway never gets two doors, and a locked room never touches the key door.
+- The door art in `Assets/Sprites/doors` is cut from or drawn to match 32 Rogues.
 
 ## Mantling (2026-12-15)
 

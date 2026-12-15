@@ -78,6 +78,7 @@ Shader "Custom/PickupFlash"
             half4 UnlitFragment(Varyings input) : SV_Target
             {
                 half4 col = CommonUnlitFragment(input, input.color);
+                clip(col.a - 0.01); // or the empty part of a sprite would hide whatever is drawn behind it later
                 col.rgb *= 1 + _Brighten;
                 col.rgb = lerp(col.rgb, _FlashColor.rgb, _FlashAmount);
                 return col;

@@ -25,6 +25,7 @@ The notes can be stale; check them against the code.
 
 ## Design decisions
 
+- Anything the player can interact with is in color. Off-white on black means it can't be interacted with.
 - Fully unlit: no `Light` components.
 - 1-bit environment tiles use the `Custom/EnvironmentTile` shader; `EnvironmentPalette` sets their shared color.
 - WebGL uses the `Mobile` quality level on purpose.
