@@ -1286,11 +1286,13 @@ MonoBehaviour:
   currentBlock: 0
   currentFaceMaterial: 0
   currentLayer: 0
+  lookSeed: 1
   mergeColliders: 1
   importMap: {fileID: 0}
   importHeight: 3
   importWallBlock: 0
   importFloorBlock: -1
+  importCeilingBlock: -1
   saved:
   - pos: {x: -2, y: 0, z: 3}
     block: 0
@@ -20695,17 +20697,34 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c520ac18aa558e84291f47e9634682b1, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DashStreakVisual
-  pieceTemplate: {fileID: 2003336436}
-  pieceCount: 10
-  viewDistance: 0.5
-  startRadius: 0.15
-  endRadius: 1.2
-  curve:
+  material: {fileID: 2100000, guid: 618c05dd6b5c12d49ac87b1ebc31eedb, type: 2}
+  count: 110
+  speed: 32
+  length: 2.6
+  lengthCurve:
     serializedVersion: 2
     m_Curve:
     - serializedVersion: 3
       time: 0
-      value: 0
+      value: 0.35
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.2
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.6
+      value: 0.9
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -20714,7 +20733,49 @@ MonoBehaviour:
       outWeight: 0
     - serializedVersion: 3
       time: 1
+      value: 0.15
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  amountCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.6
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.12
       value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 0.55
+      value: 0.9
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
       inSlope: 0
       outSlope: 0
       tangentMode: 0
@@ -39248,7 +39309,7 @@ MonoBehaviour:
   dashInputLeniency: 0.2
   dashSteerLock: 0.12
   dashStreakVisual: {fileID: 995033236}
-  dashStreakDuration: 0.25
+  dashStreakDuration: 0.3
   suspendGravityDuringAirDash: 1
   clampUpwardVelocityOnAirDashStart: 1
   maxUpwardVelOnAirDashStart: 0
@@ -39280,6 +39341,9 @@ MonoBehaviour:
   dashPlowDamage: 0
   strafeTiltAmount: 3
   strafeTiltSpeed: 10
+  dashLeanAmount: 6
+  dashLeanInTime: 0.04
+  dashLeanOutTime: 0.12
   weaponFOVSyncRatio: 0.5
   environmentLayers:
     serializedVersion: 2
@@ -39704,6 +39768,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnvironmentPalette
   tileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
+  glowColor: {r: 1, g: 0.627451, b: 0.3137255, a: 1}
+  glowStrength: 0.7
 --- !u!4 &1685632574
 Transform:
   m_ObjectHideFlags: 0

@@ -863,48 +863,33 @@ small sprite assigned to `pieceTemplate` - nothing currently exists to replace t
 until that's set up. Also untested/untuned as of this writing: `startRadius`/`ringHeight`/
 `pieceCount` are placeholder defaults, not confirmed to look right yet.
 
-## Dash streak visual
+## Dash streaks and lean (2026-12-15)
 
-`DashStreakVisual.cs` - explicitly **experimental**, the user flagged they may roll this back
-after testing it in-game, so don't be surprised if it gets ripped out or simplified later.
+Replaced the ring of sprites, which looked the same for every direction.
 
-The dash (10m/0.22s burst) had no visual of its own beyond the existing FOV kick (`dashFOVAdd`)
-and `WeaponDashKick`'s weapon-holder punch. User wanted something more substantive, floated "a
-ring of sprites around the screen that move outward like a shockwave" (same shape as the pushback
-shockwave), but flagged forward-only radial burst probably wouldn't read right for side/backward
-dashes the way it does for forward.
-
-Reuses `PushbackShockwaveVisual.cs`'s "duplicate one `pieceTemplate` into a ring, lerp radius +
-fade over a curve" approach almost exactly, but with two differences:
-
-- **Camera-space, not world-space.** The pushback ring lives at the player's feet in world space
-  and needs a `Billboard` component per piece so it keeps facing the camera as the player moves/
-  turns relative to it. The dash ring instead lives as a **child of the camera transform** - same
-  idiom the weapon sprites already use (`Weapon.GetMuzzlePosition()`'s camera-relative fallback
-  offset), not a real UI `Canvas`/`RectTransform` (nothing in this project uses `UnityEngine.UI`
-  yet, so introducing that just for this would've been a new pattern instead of reusing an
-  existing one). Being a camera child means a piece at local rotation identity already faces the
-  camera by construction - no `Billboard` component needed, and the ring is inherently
-  screen-locked (moves and rotates with the camera "for free") without needing a dedicated overlay
-  canvas.
-- **Directional bias - tried, then rolled back.** First pass dotted the world-space dash
-  direction against the camera's right/forward axes so forward dashes burst outward, backward
-  dashes converged inward, and any sideways component drifted the ring opposite the strafe. User
-  asked to roll this back before even testing it ("don't want to puzzle with this right now") -
-  **current behavior is a plain outward burst regardless of dash direction**, same shape the
-  pushback ring uses. `Play()` takes just `duration` now, no direction parameter. Worth
-  revisiting later if wanted (the dot-product-against-camera-axes math is straightforward to
-  redo), just not a priority right now.
-
-Wired into `FirstPersonController.DashStartImpulse()` (same place `DashStarted` fires and the FOV
-kick starts) via `dashStreakVisual.Play(dashStreakDuration)`.
-
-**Needs Editor setup, not yet done**: create a `DashStreakVisual` GameObject as a **child of the
-main camera** (not the player root - it must inherit the camera's rotation every frame, which
-being a Transform child gives for free with zero per-frame code), assign a small sprite to
-`pieceTemplate`, and assign the object to `FirstPersonController.dashStreakVisual` in the
-Inspector. `startRadius`/`endRadius`/`viewDistance` are all placeholder defaults - expect to
-retune once it's actually visible in-game, same caveat as the pushback ring above.
+- `DashStreakVisual` + `DashStreaks.shader`: 3D lines moving past the camera opposite to the dash.
+  Perspective makes the directions differ: outward going forward, inward going back, across the screen
+  going sideways.
+- **They follow the view, not the true world direction.** Within 50 degrees of straight ahead or back,
+  which includes keyboard diagonals, they stream from the middle of the screen, shifted slightly
+  towards the dash. More sideways than that, they are bent to at least 68 degrees, so the point where
+  the lines meet is off screen. With the true angle that point sat on screen off to one side, which
+  Alex disliked. A 22.5 degree limit made slightly off-center dashes look far too sideways.
+- **Clear area**: forward and back get a circle with a ragged edge: most streaks stop well short of the
+  middle, a few reach further in. Sideways gets a band with no lines in it. Don't cut a circle out of
+  sideways lines; the edge shows.
+- **Blocked dashes**: `Move()` compares the distance moved with the distance wanted and scales the
+  streaks, lean and FOV punch by it. Against a wall there is almost no effect; sliding along one gives
+  about half.
+- The shader places everything around the rendering camera, so the object's Transform doesn't matter.
+  The mesh only stores corner numbers and random seeds.
+- No transparency. Streaks break into dashes at the tail and drop out one by one. A black outline keeps
+  them readable on bright bricks.
+- Color, width and the clear area are on `Assets/Materials/DashStreaks.mat`; count, speed, length and
+  curves are on the `DashStreaks` object; duration is `dashStreakDuration` on `FirstPersonController`.
+- **Dash Lean** on `FirstPersonController` rolls the camera into sideways dashes, added to the strafe tilt
+  in `CameraRotation()` so that stays the only writer of that Transform.
+- `CloudThing` in the scenes is now only the kick shockwave's template, which hides it at start.
 
 ## Environment color, sprite imports, WebGL quality (2026-12-15)
 

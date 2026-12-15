@@ -46,7 +46,7 @@ An arcade-style boomer shooter: a short episode of levels beaten in sequence. It
 - **Enemies:** about 4 types with about 4 variants each, using as much of the sprite sheet as possible. Enemies are a main source of visual variety.
 - **Boss:** at least one.
 - **Special attack:** charged by mana. Hits many enemies for heavy damage and should feel very powerful. Exact form undecided.
-- **Dash effect:** scrap the current ring of sprites. The replacement must be highly directional, so forward and sideways dashes read completely differently. (Proposed) Streaks run opposite to the movement: rushing out from the center on a forward dash, sweeping across the screen with a camera lean on a side dash.
+- **Dash effect:** streaks fly past opposite to the dash: outward from the middle going forward, inward going back, and across the screen with a camera lean going sideways. Forward and sideways must read completely differently. Built 2026-12-15.
 - **Phantom charge-up:** the solid red flash is overwhelming. Color should follow the sprite's own colors. (Proposed) Particles pull inward while it squashes, bright pixels heat up, then it stretches as it fires.
 - **Phantom projectile:** needs a better sprite.
 

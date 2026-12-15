@@ -117,9 +117,9 @@ public class FirstPersonController : MonoBehaviour
     public float dashInputLeniency = 0.2f;     // seconds to buffer a dash press
     public float dashSteerLock = 0.12f;        // seconds where input doesn't steer
 
-    [Tooltip("Screen-space ring of pieces that bursts outward from center when a dash starts (camera-space, not world-space - see DashStreakVisual).")]
+    [Tooltip("Streaks that fly past the camera opposite to the dash (see DashStreakVisual).")]
     [SerializeField] private DashStreakVisual dashStreakVisual;
-    [Tooltip("How long the dash streak burst+fade takes.")]
+    [Tooltip("How long the streaks last. A little longer than the dash lets them trail off.")]
     [SerializeField] private float dashStreakDuration = 0.25f;
 
     private bool _dashRequested;
@@ -223,6 +223,14 @@ public class FirstPersonController : MonoBehaviour
     [SerializeField] private float strafeTiltAmount = 2.5f;
     [Tooltip("How quickly the camera smoothly leans into the tilt.")]
     [SerializeField] private float strafeTiltSpeed = 10f;
+
+    [Header("Dash Lean")]
+    [Tooltip("How many extra degrees the camera leans into a sideways dash. Forward and back dashes don't lean.")]
+    [SerializeField] private float dashLeanAmount = 6f;
+    [Tooltip("Seconds to lean in, roughly.")]
+    [SerializeField] private float dashLeanInTime = 0.04f;
+    [Tooltip("Seconds to straighten up after the dash, roughly.")]
+    [SerializeField] private float dashLeanOutTime = 0.12f;
     
 
     #region Weapon Holder
@@ -233,6 +241,9 @@ public class FirstPersonController : MonoBehaviour
     #endregion
     // Private state for the tilt
     private float _currentStrafeTilt = 0f;
+    private float _dashLeanTarget = 0f; // set when a dash starts
+    private float _dashLean = 0f;
+    private float _dashMovement = 1f; // share of the dash really happening; 0 when blocked by a wall
 
 
     [Tooltip("Which layers are considered environment for the purposes of showing hit effects.")]
@@ -506,10 +517,12 @@ private void FixedUpdate()
     private void DashStartImpulse(){
         _dashFOVTarget = dashFOVAdd;   // aim for full amplitude
         _dashFOVTimer = dashFOVDuration;
+        _dashMovement = 1f;
+        _dashLeanTarget = -Vector3.Dot(_dashDirection, transform.right) * dashLeanAmount;
         DashStarted?.Invoke(_dashDirection);
 
         if (dashStreakVisual != null){
-            dashStreakVisual.Play(dashStreakDuration);
+            dashStreakVisual.Play(_dashDirection, dashStreakDuration);
         }
     }
 
@@ -582,10 +595,10 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
             // Attack (rise) toward target during active window
             if (dashFOVRiseTime > 0f){
                 float t = Time.deltaTime / dashFOVRiseTime;
-                _dashFOVCurrent = Mathf.Lerp(_dashFOVCurrent, _dashFOVTarget, t);
+                _dashFOVCurrent = Mathf.Lerp(_dashFOVCurrent, _dashFOVTarget * _dashMovement, t);
             }
             else{
-                _dashFOVCurrent = _dashFOVTarget;
+                _dashFOVCurrent = _dashFOVTarget * _dashMovement;
             }
         }
         else{
@@ -681,6 +694,7 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
 private void Move()
     {
         Vector3 targetHorizontalVel;
+        bool dashing = _isDashing && !_isLockedInLaunch; // the last step of a dash clears _isDashing below
 
         if (_isLockedInLaunch){
             // While locked, the "target" is our decaying launch velocity.
@@ -711,7 +725,16 @@ private void Move()
         // Combine horizontal and vertical movement for the final move call
         Vector3 finalVelocity = finalHorizontalVel + Vector3.up * _verticalVelocity;
 
+        Vector3 before = transform.position;
         _controller.Move(finalVelocity * Time.fixedDeltaTime);
+
+        // Dashing into something calms the dash effects down.
+        if (dashing){
+            float wanted = Vector3.Dot(finalHorizontalVel, _dashDirection) * Time.fixedDeltaTime;
+            float moved = Vector3.Dot(transform.position - before, _dashDirection);
+            _dashMovement = wanted > 0.001f ? Mathf.Clamp01(moved / wanted) : 0f;
+            if (dashStreakVisual != null) dashStreakVisual.SetMovement(_dashMovement);
+        }
     }
 
     private void InitializeWeapons(){
@@ -797,6 +820,9 @@ private void CameraRotation()
         float targetTilt = -_moveInput.x * strafeTiltAmount;
         _currentStrafeTilt = Mathf.Lerp(_currentStrafeTilt, targetTilt, Time.deltaTime * strafeTiltSpeed);
 
+        float leanTime = _isDashing ? dashLeanInTime : dashLeanOutTime;
+        _dashLean = Mathf.Lerp(_dashLean, _isDashing ? _dashLeanTarget * _dashMovement : 0f, 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.001f, leanTime)));
+
         // 3. Chase the yaw/pitch targets with a short SmoothDamp instead of snapping straight
         // to them. A mouse only reports a new sample whenever its hardware polls (often
         // 125-1000Hz), which can be well below the render framerate - snapping only on the
@@ -813,7 +839,7 @@ private void CameraRotation()
         // 4. Apply Final Rotation
         if (CinemachineCameraTarget != null)
         {
-            CinemachineCameraTarget.localRotation = Quaternion.Euler(_smoothedPitch, 0f, _currentStrafeTilt);
+            CinemachineCameraTarget.localRotation = Quaternion.Euler(_smoothedPitch, 0f, _currentStrafeTilt + _dashLean);
         }
     }
 
