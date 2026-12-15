@@ -11059,7 +11059,7 @@ MonoBehaviour:
   fireRate: 0.5
   weaponRange: 100
   weaponDamage: 5
-  impactForce: 100
+  impactForce: 225
   isAutomatic: 0
   fireClips: []
   fireAudioSource: {fileID: 0}
@@ -14274,7 +14274,7 @@ MonoBehaviour:
   fireRate: 0.1
   weaponRange: 100
   weaponDamage: 15
-  impactForce: 500
+  impactForce: 60
   isAutomatic: 1
   fireClips: []
   fireAudioSource: {fileID: 0}
@@ -44785,7 +44785,7 @@ MonoBehaviour:
   fireRate: 0.1
   weaponRange: 100
   weaponDamage: 15
-  impactForce: 25
+  impactForce: 100
   isAutomatic: 0
   fireClips: []
   fireAudioSource: {fileID: 0}

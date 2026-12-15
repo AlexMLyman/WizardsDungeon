@@ -143,6 +143,21 @@ public class FirstPersonController : MonoBehaviour
     public event System.Action<Vector3> DashStarted;
 
 
+    [Header("Mantle")]
+    [Tooltip("Pulls the player up onto a ledge just out of jumping reach, while in the air and moving towards it.")]
+    [SerializeField] private bool allowMantle = true;
+    [Tooltip("How far above the player's feet a ledge can be and still be grabbed.")]
+    [SerializeField] private float mantleReach = 1.5f;
+    [Tooltip("Seconds to climb a ledge at full reach. Lower ones are quicker.")]
+    [SerializeField] private float mantleDuration = 0.3f;
+    [Tooltip("Degrees the camera dips while climbing.")]
+    [SerializeField] private float mantleDip = 5f;
+
+    private bool _isMantling;
+    private bool _isBouncing; // thrown up by lava
+    private float _mantleTimer, _mantleTime;
+    private Vector3 _mantleFrom, _mantleTo;
+
     [Header("Dash Gravity Control")]
     public bool suspendGravityDuringAirDash = true;  // disable gravity while dashing in air
     public bool clampUpwardVelocityOnAirDashStart = true; // optional: prevent gaining height on start
@@ -432,10 +447,15 @@ private void FixedUpdate()
     // New method to group our standard movement logic
     private void HandleNormalMovement()
     {
-        HasHeadroom();
-        TryConsumeDashRequest();
-        JumpAndGravity();
-        Move();
+        if (_isMantling || TryStartMantle()){
+            TickMantle();
+        }
+        else{
+            HasHeadroom();
+            TryConsumeDashRequest();
+            JumpAndGravity();
+            Move();
+        }
         HandlePushback();
         HandleWeaponSwitching();
         HandleShooting();
@@ -530,6 +550,11 @@ private void FixedUpdate()
 
 private void OnControllerColliderHit(ControllerColliderHit hit)
     {
+        if (hit.collider.TryGetComponent(out Lava lava)){
+            TouchLava(lava);
+            return;
+        }
+
         Rigidbody body = hit.collider.attachedRigidbody;
 
         if (body == null || body.isKinematic) return;
@@ -658,8 +683,10 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
         float currentGravityMultiplier = 1.0f;
         float timeSinceGrounded = Time.time - lastGroundedTime;
 
+        if (_verticalVelocity <= 0f) _isBouncing = false;
+
         // jump
-        bool canJump = jumpBufferCounter > 0f && (Grounded || (Time.time - lastGroundedTime) <= coyoteTime) && HeadRoom;
+        bool canJump = !_isBouncing && jumpBufferCounter > 0f && (Grounded || (Time.time - lastGroundedTime) <= coyoteTime) && HeadRoom;
         //execute jump
         if (canJump && _jumpTimeoutDelta <= 0.01f){
             _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
@@ -670,6 +697,10 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
         // Condition for Gentle Fall: We are falling (not jumping up) and recently left the ground.
         if (!Grounded && _verticalVelocity <= 0.0f && timeSinceGrounded <= gentleFallTime){
                 currentGravityMultiplier = gentleFallMultiplier;
+        }
+        // Thrown up by lava: the same height whether or not jump is held.
+        else if (_isBouncing){
+            currentGravityMultiplier = riseGravityMultiplier;
         }
             // Condition for Jump Cut: We are moving up and released the jump button.
         else if (!_jumpInput && _verticalVelocity > 0f){
@@ -735,6 +766,83 @@ private void Move()
             _dashMovement = wanted > 0.001f ? Mathf.Clamp01(moved / wanted) : 0f;
             if (dashStreakVisual != null) dashStreakVisual.SetMovement(_dashMovement);
         }
+    }
+
+    // Looks for a ledge in the direction the player is pushing: a wall close in front, with a flat top
+    // within reach and room to stand on it. Works with any ground collider.
+    private bool TryStartMantle(){
+        if (!allowMantle || Grounded || _isLockedInLaunch || _moveInput.sqrMagnitude < 0.01f) return false;
+        if (_verticalVelocity > 5f) return false; // let a jump do its part first
+
+        Vector3 push = (transform.right * _moveInput.x + transform.forward * _moveInput.y).normalized;
+        float radius = _controller.radius;
+        Vector3 feet = transform.position;
+
+        // Low down, so it meets the ledge's face even when the top is nearly level with the feet.
+        if (!Physics.SphereCast(feet + Vector3.up * 0.25f, 0.2f, push, out RaycastHit wall, radius + 0.15f, GroundLayers, QueryTriggerInteraction.Ignore)) return false;
+        if (Mathf.Abs(wall.normal.y) > 0.3f || Vector3.Dot(push, -wall.normal) < 0.5f) return false;
+
+        Vector3 inward = -new Vector3(wall.normal.x, 0f, wall.normal.z).normalized;
+        Vector3 over = new Vector3(wall.point.x, feet.y + mantleReach, wall.point.z) + inward * (radius + 0.05f);
+        if (!Physics.Raycast(over, Vector3.down, out RaycastHit top, mantleReach, GroundLayers, QueryTriggerInteraction.Ignore)) return false;
+        float climb = top.point.y - feet.y;
+        if (top.normal.y < 0.7f || climb < _controller.stepOffset) return false;
+
+        // Room to stand on the ledge, and room to rise up beside it.
+        Vector3 to = top.point + Vector3.up * 0.05f;
+        if (!HasRoomAt(to) || !HasRoomAt(new Vector3(feet.x, to.y, feet.z))) return false;
+
+        _isMantling = true;
+        _isDashing = false;
+        _mantleTimer = 0f;
+        _mantleTime = mantleDuration * Mathf.Lerp(0.5f, 1f, climb / mantleReach);
+        _mantleFrom = feet;
+        _mantleTo = to;
+        return true;
+    }
+
+    private bool HasRoomAt(Vector3 feet){
+        float r = _controller.radius * 0.9f;
+        Vector3 bottom = feet + Vector3.up * (_controller.radius + 0.05f);
+        Vector3 top = feet + Vector3.up * (_controller.height - _controller.radius);
+        return !Physics.CheckCapsule(bottom, top, r, GroundLayers, QueryTriggerInteraction.Ignore);
+    }
+
+    private void TickMantle(){
+        _mantleTimer += Time.fixedDeltaTime;
+        float t = Mathf.Clamp01(_mantleTimer / _mantleTime);
+
+        // Up first, then over the edge.
+        float up = Mathf.Sin(Mathf.Clamp01(t / 0.7f) * Mathf.PI * 0.5f);
+        float over = Mathf.SmoothStep(0f, 1f, (t - 0.5f) / 0.5f);
+        Vector3 at = Vector3.Lerp(_mantleFrom, _mantleTo, over);
+        at.y = Mathf.Lerp(_mantleFrom.y, _mantleTo.y, up);
+        _controller.Move(at - transform.position);
+
+        _verticalVelocity = 0f;
+        if (t >= 1f) _isMantling = false;
+    }
+
+    /// <summary>Makes the look direction match the player's rotation, after being moved somewhere new.</summary>
+    public void FaceForward(){
+        _targetYaw = transform.eulerAngles.y;
+        _yawSmoothVelocity = _pitchSmoothVelocity = 0f;
+        _cinemachineTargetPitch = _smoothedPitch = 0f;
+        _verticalVelocity = 0f;
+        _isDashing = _isMantling = _isBouncing = false;
+    }
+
+    // Hurts, and throws the player back up with full control and a fresh dash, so they can get to safety.
+    private void TouchLava(Lava lava){
+        if (_isBouncing) return; // already on the way up
+        _isBouncing = true;
+        _isDashing = _isMantling = _isLockedInLaunch = false;
+        _airDashesUsed = 0;
+        _dashCooldownTimer = 0f;
+        jumpBufferCounter = 0f;
+        _verticalVelocity = Mathf.Sqrt(2f * lava.settings.bounceHeight * -Gravity * riseGravityMultiplier);
+        lava.Splash(transform.position);
+        if (playerStats != null) playerStats.TakeDamage(lava.settings.damage, transform.position, Vector3.up, 0f);
     }
 
     private void InitializeWeapons(){
@@ -839,7 +947,8 @@ private void CameraRotation()
         // 4. Apply Final Rotation
         if (CinemachineCameraTarget != null)
         {
-            CinemachineCameraTarget.localRotation = Quaternion.Euler(_smoothedPitch, 0f, _currentStrafeTilt + _dashLean);
+            float dip = _isMantling ? Mathf.Sin(Mathf.Clamp01(_mantleTimer / _mantleTime) * Mathf.PI) * mantleDip : 0f;
+            CinemachineCameraTarget.localRotation = Quaternion.Euler(_smoothedPitch + dip, 0f, _currentStrafeTilt + _dashLean);
         }
     }
 

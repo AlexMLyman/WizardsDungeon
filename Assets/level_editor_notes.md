@@ -76,6 +76,10 @@ to preserve that property.
 
 ## 4. Proposed architecture — rooms compiled to voxels
 
+**First version built 2026-12-15** (`LevelGenerator`, `Room`, `LevelNav`): layout, connections, blocks and
+contents. Rooms have layouts and heights. Still plans: per-room freeze, keys and locks. See "Level generator, rooms and
+enemy movement" in `Assets/Scripts/PROJECT_NOTES.md`.
+
 Generate an abstract **room graph**, then compile it down to voxel data in separable passes. Keeping
 passes separate is what makes the result debuggable and re-rollable at each stage.
 

@@ -19,15 +19,32 @@ public class Enemy : MonoBehaviour, IDamageable
     [Tooltip("Random tumble applied on death, so the corpse doesn't fly back in a perfectly straight line.")]
     [SerializeField] private float deathTorque = 5f;
 
-    [Header("Death - Settling")]
-    [Tooltip("How long the ragdoll must stay below the stillness thresholds below, continuously, before it's considered settled and flattens into stage 2. Any motion above the thresholds resets this back to zero - so a hard launch that bounces around gets to keep tumbling, while a light knock that barely moves settles almost immediately, instead of both waiting out the same fixed delay.")]
-    [SerializeField] private float settleStillTime = 0.2f;
-    [Tooltip("Below this linear speed (m/s), the ragdoll counts as 'still' for the settle check.")]
-    [SerializeField] private float settleLinearThreshold = 0.15f;
-    [Tooltip("Below this angular speed (rad/s), the ragdoll counts as 'still' for the settle check.")]
-    [SerializeField] private float settleAngularThreshold = 1f;
-    [Tooltip("Safety cap: flattens anyway after this long even if it never fully settles below the thresholds above (e.g. stuck rocking right at the edge of them, or fell somewhere it'll never stop moving).")]
-    [SerializeField] private float maxTumbleTime = 5f;
+    [Header("Death - Flying and Landing")]
+    [Tooltip("Fastest a hit can throw a body (m/s). Much faster than this is too quick to see.")]
+    [SerializeField] private float maxLaunch = 45f;
+    [Tooltip("Upward kick, as a share of the launch speed, so a body leaves the floor instead of scraping along it.")]
+    [SerializeField] private float launchLift = 0.25f;
+    [SerializeField] private float maxLift = 5f;
+    [Tooltip("Gravity on a body, as a multiple of normal.")]
+    [SerializeField] private float bodyGravity = 2.5f;
+    [Tooltip("How far a hit turns the body, in degrees. Usually near the low end. Near the high end is an occasional cartwheel.")]
+    [SerializeField] private Vector2 tumble = new Vector2(95f, 480f);
+    [Tooltip("How suddenly it turns. Higher is a sharper jolt that stops sooner.")]
+    [SerializeField] private float tumbleSnap = 18f;
+    [Tooltip("How far it rocks back when hit head-on, in degrees.")]
+    [SerializeField] private float rockBack = 45f;
+    [Tooltip("On: a body that hits a wall splats there, if it fits. Off: it drops to the floor.")]
+    [SerializeField] private bool splatOnWalls = true;
+    [Tooltip("How fast it must be flying into a wall to splat on it (m/s).")]
+    [SerializeField] private float splatSpeed = 3f;
+    [Tooltip("Width of the body's collider while it flies, in meters.")]
+    [SerializeField] private float bodySize = 0.9f;
+    [Tooltip("How far it slides after landing, in seconds of its speed.")]
+    [SerializeField] private float landingSlide = 0.12f;
+    [Tooltip("How long it takes to fall flat after landing on a floor. Walls are instant.")]
+    [SerializeField] private float toppleTime = 0.12f;
+    [Tooltip("It falls flat after this long even if it hasn't hit anything.")]
+    [SerializeField] private float longestFlight = 1.5f;
 
     // Once settled, the ragdoll is frozen back to kinematic (so it holds its landed pose
     // instead of rocking on the ground forever), flattened, and its collider is turned off
@@ -51,6 +68,7 @@ public class Enemy : MonoBehaviour, IDamageable
     private EnemyBrain _brain;
     private Billboard _billboard;
     private Collider _corpseCollider;
+    private SpriteRenderer _sprite;
     private Coroutine _knockbackCoroutine;
 
     // Tracks whatever surface the ragdoll is actually resting against (floor, wall, whatever),
@@ -59,6 +77,11 @@ public class Enemy : MonoBehaviour, IDamageable
     private Vector3 _restContactNormal = Vector3.up;
     private Vector3 _restContactPoint;
     private bool _hasRestContact;
+    private float _contactTime;
+    private bool _hitWall;
+    private Vector3 _velocity; // just before the latest physics step, so not yet changed by an impact
+    private float _roll; // how far it had turned when it hit
+    private Lava _lava; // what it fell into
 
     private void Awake()
     {
@@ -68,6 +91,7 @@ public class Enemy : MonoBehaviour, IDamageable
         _brain = GetComponent<EnemyBrain>();
         _billboard = GetComponentInChildren<Billboard>();
         _corpseCollider = GetComponentInChildren<Collider>();
+        _sprite = GetComponentInChildren<SpriteRenderer>();
 
         // Kinematic while alive: a future AI/movement script gets full, uncontested control.
         // Only the death impulse below makes this a dynamic ragdoll.
@@ -82,6 +106,7 @@ public class Enemy : MonoBehaviour, IDamageable
     {
         if (_isDead) return;
 
+        if (_brain != null) _brain.Wake();
         _health -= damageAmount;
         if (_health <= 0f)
         {
@@ -124,7 +149,7 @@ public class Enemy : MonoBehaviour, IDamageable
         _knockbackCoroutine = null;
     }
 
-    private void Die(Vector3 hitDirection, float force)
+    private void StopActing()
     {
         _isDead = true;
 
@@ -136,14 +161,38 @@ public class Enemy : MonoBehaviour, IDamageable
 
         if (_squashHop != null) _squashHop.enabled = false;
         if (_brain != null) _brain.enabled = false;
+    }
+
+    private void Die(Vector3 hitDirection, float force)
+    {
+        StopActing();
 
         // Billboard is deliberately left enabled - it lives on the visual child, not this
         // Rigidbody, so it doesn't fight the ragdoll for control, and the corpse should keep
         // facing the camera while it tumbles. Disabling _brain above is what stops its waddle.
 
         _rigidbody.isKinematic = false;
-        _rigidbody.AddForce(hitDirection.normalized * force * deathForceMultiplier, ForceMode.Impulse);
+        _rigidbody.interpolation = RigidbodyInterpolation.Interpolate; // physics runs slower than the screen, so it would stutter
+        Vector3 launch = Vector3.ClampMagnitude(hitDirection.normalized * force * deathForceMultiplier / _rigidbody.mass, maxLaunch);
+        float speed = launch.magnitude;
+        launch.y = Mathf.Max(launch.y, Mathf.Min(speed * launchLift, maxLift));
+        _rigidbody.AddForce(launch, ForceMode.VelocityChange);
+        _velocity = launch;
+        // The living enemy's box is as tall as it is, so it would catch on everything as it tips over.
+        if (_corpseCollider is BoxCollider box) box.size = Vector3.one * (bodySize / box.transform.lossyScale.x);
         _rigidbody.AddTorque(Random.insideUnitSphere * deathTorque, ForceMode.Impulse);
+
+        // Knocking it over makes it clear at once that this one is dead. It turns the way it's thrown.
+        if (_billboard != null && speed > 1f)
+        {
+            float sideways = Vector3.Dot(_billboard.transform.right, launch.normalized);
+            float way = Mathf.Abs(sideways) > 0.2f ? -Mathf.Sign(sideways) : Random.value < 0.5f ? 1f : -1f;
+            float strength = Mathf.Lerp(0.8f, 1.2f, speed / maxLaunch);
+            float chance = Random.value;
+            float turn = Mathf.Lerp(tumble.x, tumble.y, chance * chance * chance) * strength;
+            float away = Vector3.Dot(_billboard.transform.forward, launch.normalized);
+            _billboard.Knock(way * turn, Mathf.Max(0f, away) * rockBack, tumbleSnap);
+        }
 
         GameEventManager.EnemyKilled();
 
@@ -156,57 +205,100 @@ public class Enemy : MonoBehaviour, IDamageable
     private void OnCollisionEnter(Collision collision) => RecordContact(collision);
     private void OnCollisionStay(Collision collision) => RecordContact(collision);
 
+    /// <summary>Kills a living enemy that has been knocked into lava. False if there's no lava under it.</summary>
+    public bool FallInLava()
+    {
+        if (_isDead || !Physics.Raycast(transform.position, Vector3.down, out RaycastHit ground, 10f, groundLayerMask)
+            || !ground.collider.TryGetComponent(out Lava lava)) return false;
+        StopActing();
+        GameEventManager.EnemyKilled();
+        StartCoroutine(Sink(lava));
+        return true;
+    }
+
+    // Goes under still facing the camera, at whatever angle it was thrown.
+    private IEnumerator Sink(Lava lava)
+    {
+        if (!_rigidbody.isKinematic) _rigidbody.linearVelocity = _rigidbody.angularVelocity = Vector3.zero;
+        _rigidbody.isKinematic = true;
+        _rigidbody.interpolation = RigidbodyInterpolation.None;
+        if (_corpseCollider != null) _corpseCollider.enabled = false;
+        if (_billboard != null) _billboard.enabled = true;
+
+        Vector3 from = transform.position, to = from;
+        Bounds sprite = _sprite.bounds;
+        to.y += lava.SurfaceHeight - sprite.center.y - sprite.size.magnitude * 0.5f; // enough to hide it at any angle
+        lava.Splash(from);
+        for (float t = 0f; t < lava.settings.sinkTime; t += Time.deltaTime)
+        {
+            transform.position = Vector3.Lerp(from, to, t / lava.settings.sinkTime);
+            yield return null;
+        }
+        Destroy(gameObject);
+    }
+
     private void RecordContact(Collision collision)
     {
-        if (!_isDead) return;
+        if (collision.collider.TryGetComponent(out Lava lava))
+        {
+            if (_isDead) _lava = lava; // DeathSequence takes it from there
+            else FallInLava();
+            return;
+        }
+        if (!_isDead || (groundLayerMask & (1 << collision.gameObject.layer)) == 0) return;
 
         ContactPoint contact = collision.GetContact(0);
+        bool isWall = Mathf.Abs(contact.normal.y) < groundNormalThreshold;
+        // Brushing along a wall doesn't count, only flying into one.
+        if (isWall && (!splatOnWalls || Vector3.Dot(_velocity, contact.normal) > -splatSpeed)) return;
+        if (!isWall && _hitWall && _contactTime == Time.fixedTime) return; // hit both at once: the wall counts
+        _hitWall = isWall;
         _restContactNormal = contact.normal;
         _restContactPoint = contact.point;
         _hasRestContact = true;
+        _contactTime = Time.fixedTime;
     }
 
     private IEnumerator DeathSequence()
     {
-        // Wait for the ragdoll to actually stop moving, rather than a fixed delay - stage 1 is
-        // meant to sell the hit (sail through the air, bounce off things), and how long that
-        // takes legitimately varies with how hard it was launched. Requiring settleStillTime of
-        // *continuous* stillness (not just cumulative time below the thresholds) means a bump
-        // mid-count starts the clock over, so it can't flatten mid-bounce.
-        float stillTimer = 0f;
-        float totalTumbleTime = 0f;
-        while (stillTimer < settleStillTime && totalTumbleTime < maxTumbleTime)
+        // Fly until it runs into something, then end there at once. It used to bounce around upright until
+        // it was completely still, which left dead enemies looking alive for too long.
+        var physicsStep = new WaitForFixedUpdate();
+        for (float flight = 0f; flight < longestFlight; flight += Time.fixedDeltaTime)
         {
-            bool isStill = _rigidbody.linearVelocity.sqrMagnitude < settleLinearThreshold * settleLinearThreshold
-                && _rigidbody.angularVelocity.sqrMagnitude < settleAngularThreshold * settleAngularThreshold;
-
-            stillTimer = isStill ? stillTimer + Time.deltaTime : 0f;
-            totalTumbleTime += Time.deltaTime;
-            yield return null;
+            _velocity = _rigidbody.linearVelocity;
+            _rigidbody.AddForce(Physics.gravity * (bodyGravity - 1f), ForceMode.Acceleration);
+            yield return physicsStep;
+            if (_lava != null)
+            {
+                yield return Sink(_lava);
+                yield break;
+            }
+            bool touching = _hasRestContact && Time.fixedTime - _contactTime < 0.03f;
+            if (touching && (_hitWall || flight > 0.08f)) break; // it starts out touching the floor
         }
+        bool onWall = _hasRestContact && _hitWall;
 
         // Freeze the ragdoll in whatever pose it landed in. Left dynamic, it could still drift
         // or get bumped later (e.g. by another enemy's ragdoll) even after settling once.
         _rigidbody.linearVelocity = Vector3.zero;
         _rigidbody.angularVelocity = Vector3.zero;
         _rigidbody.isKinematic = true;
+        _rigidbody.interpolation = RigidbodyInterpolation.None; // so it doesn't fight the pose below
+        transform.position = _rigidbody.position;
 
-        // Stop the billboard "corpse tumbling" look and snap into a fixed steamrolled pancake
-        // pose instead: lying flat against whatever it landed on, camera-facing turned off.
-        // Overriding root rotation directly here is safe - the Rigidbody is kinematic now and
-        // nothing else drives this Transform any more.
-        // Capture the billboard's current facing yaw before disabling it, so the flatten below
-        // can use it - ties the fall direction to which way the sprite was actually facing
-        // instead of a random one.
-        float facingYaw = _billboard != null ? _billboard.transform.eulerAngles.y : transform.eulerAngles.y;
-
+        // From here the root holds the pose, and nothing else drives it: the Rigidbody is kinematic and the
+        // Billboard, which was turning the sprite to face the camera, is off.
+        Quaternion fromRotation = transform.rotation;
         if (_billboard != null)
         {
+            fromRotation = _billboard.transform.rotation;
+            _roll = _billboard.Roll;
             _billboard.enabled = false;
-            // Billboard was overwriting this every frame to face the camera; without resetting
-            // it, it holds whatever arbitrary leftover value it had the instant it got disabled.
             _billboard.transform.localRotation = Quaternion.identity;
         }
+        Vector3 facing = fromRotation * Vector3.forward;
+        float facingYaw = Mathf.Atan2(facing.x, facing.z) * Mathf.Rad2Deg;
 
         // No collider at all from here on - stops blocking the player (and everything else),
         // and there's nothing left relying on collision to hold the corpse up: it's kinematic
@@ -214,40 +306,122 @@ public class Enemy : MonoBehaviour, IDamageable
         // can't hit its own collider.
         if (_corpseCollider != null) _corpseCollider.enabled = false;
 
-        // The old (pre-flatten) collider's rest height doesn't carry over once it's rotated
-        // flat and disabled, so snap explicitly to the surface instead of leaving whatever small
-        // gap that mismatch would otherwise leave. Two cases: if the ragdoll actually came to
-        // rest against something other than a floor/ceiling (a wall - _restContactNormal isn't
-        // close to straight up), splat against that surface directly using the physics contact
-        // that settled there. Otherwise, fall back to the original ground raycast. Defaults to
-        // world up (and leaves position untouched) if neither applies, reproducing the old
-        // flat-ground-only behavior exactly.
-        Vector3 surfaceNormal = Vector3.up;
-        if (_hasRestContact && Mathf.Abs(Vector3.Dot(_restContactNormal, Vector3.up)) < groundNormalThreshold)
+        // Find where it ends up, then move there.
+        Vector3 fromPosition = transform.position;
+        float slide = 0f;
+        if (!onWall)
         {
-            surfaceNormal = _restContactNormal;
-            transform.position = _restContactPoint + surfaceNormal * groundClearance;
+            Vector3 velocity = new Vector3(_velocity.x, 0f, _velocity.z);
+            slide = Mathf.Min(velocity.magnitude * landingSlide, 3f);
+            if (Physics.Raycast(fromPosition, velocity, out RaycastHit stop, slide + 0.5f, groundLayerMask)) slide = Mathf.Max(0f, stop.distance - 0.5f);
+            transform.position += velocity.normalized * slide;
         }
-        else if (Physics.Raycast(transform.position + Vector3.up * 0.5f, Vector3.down, out RaycastHit groundHit, 5f, groundLayerMask))
+        if (!LieDown(facingYaw))
         {
-            surfaceNormal = groundHit.normal;
-            // Offset along the normal, not just world Y - a pure Y offset wouldn't give even
-            // clearance above a sloped surface.
-            transform.position = groundHit.point + surfaceNormal * groundClearance;
+            // Nothing but lava below, so it slides out over it and goes in.
+            Vector3 over = transform.position;
+            float slideTime = slide * 0.07f;
+            for (float t = 0f; t < slideTime; t += Time.deltaTime)
+            {
+                transform.position = Vector3.Lerp(fromPosition, over, t / slideTime);
+                yield return null;
+            }
+            transform.position = over;
+            yield return Sink(_lava);
+            yield break;
         }
+        Vector3 toPosition = transform.position;
+        Quaternion toRotation = transform.rotation;
 
-        // X=90 lays the sprite flat against a level floor (face up); flip to -90 if it ends up
-        // facing into the floor. Yaw matches the billboard's last facing angle, which - combined
-        // with the X tilt - lands the head opposite of the direction the sprite's face was
-        // pointing, i.e. it topples straight backward from wherever it was facing, feet staying
-        // roughly in place. FromToRotation then tilts that whole flat-ground pose to lie flush
-        // with the actual surface normal instead - on level ground the normal is world up, so
-        // this is an identity rotation and changes nothing; against a wall or slope it tips the
-        // corpse to match without disturbing the yaw/fall-direction already baked into the Euler
-        // part (the same math generalizes to any surface, not just floors).
-        transform.rotation = Quaternion.FromToRotation(Vector3.up, surfaceNormal) * Quaternion.Euler(90f, facingYaw, 0f);
+        float turnTime = Mathf.Max(0.01f, onWall ? toppleTime * 0.5f : toppleTime);
+        float moveTime = turnTime + slide * 0.07f;
+        for (float t = 0f; t < moveTime; t += Time.deltaTime)
+        {
+            float move = 1f - t / moveTime, turn = onWall ? 1f : Mathf.Clamp01(t / turnTime); // turning on a wall would swing through it
+            Vector3 position = Vector3.Lerp(fromPosition, toPosition, 1f - move * move); // slows to a stop
+            position.y = Mathf.Lerp(fromPosition.y, toPosition.y, turn * turn);
+            transform.SetPositionAndRotation(position, Quaternion.Slerp(fromRotation, toRotation, turn * turn));
+            yield return null;
+        }
+        transform.SetPositionAndRotation(toPosition, toRotation);
 
         yield return new WaitForSeconds(corpseLifetime);
         Destroy(gameObject);
+    }
+
+    // Puts the flattened corpse against the wall it hit, if the whole sprite fits there, or else on the
+    // floor below. Ledges, corners and doorways would otherwise leave half of it hanging in the air.
+    // False if it's above lava instead.
+    private bool LieDown(float yaw)
+    {
+        Vector3 above = transform.position + Vector3.up * 0.5f;
+        if (_hasRestContact && _hitWall && Mathf.Abs(_restContactNormal.y) < groundNormalThreshold
+            && Physics.Raycast(_restContactPoint + _restContactNormal * 0.3f, -_restContactNormal, out RaycastHit wall, 0.6f, groundLayerMask)
+            && Mathf.Abs(wall.normal.y) < 0.1f)
+        {
+            if (TryLieOn(wall.point, wall.normal, yaw)) return true;
+            above += wall.normal * 0.3f;
+        }
+
+        // A hard hit can leave it slightly inside a wall, where there's no floor to find, so back out the way it came.
+        RaycastHit ground = default;
+        Vector3 back = -new Vector3(_velocity.x, 0f, _velocity.z).normalized * 0.4f;
+        bool found = false;
+        for (int i = 0; i < 5 && !found; i++)
+            found = Physics.Raycast(above + back * i, Vector3.down, out ground, 30f, groundLayerMask);
+        if (!found) return true;
+        if (ground.collider.TryGetComponent(out _lava)) return false;
+        if (!TryLieOn(ground.point, ground.normal, yaw)) Place(ground.point, ground.normal, yaw); // nowhere better
+        return true;
+    }
+
+    // Looks for a spot on this surface, as near as possible, where all of the sprite lies against it.
+    private bool TryLieOn(Vector3 point, Vector3 normal, float yaw)
+    {
+        Quaternion flat = FlatAgainst(normal, yaw);
+        for (float distance = 0f; distance < 1.7f; distance += 0.3f)
+            for (int i = 0; i < (distance > 0f ? 12 : 1); i++)
+            {
+                Vector3 spot = point + flat * Quaternion.Euler(0f, 0f, i * 30f) * Vector3.right * distance;
+                if (Physics.Linecast(point + normal * 0.2f, spot + normal * 0.2f, groundLayerMask)) continue; // through a wall
+                if (!FitsAt(spot, normal, flat)) continue;
+                Place(spot, normal, yaw);
+                return true;
+            }
+        return false;
+    }
+
+    private bool FitsAt(Vector3 spot, Vector3 normal, Quaternion flat)
+    {
+        if (_sprite == null) return true;
+        Bounds sprite = _sprite.sprite.bounds;
+        Vector3 scale = _sprite.transform.lossyScale;
+        for (int x = -1; x <= 1; x++)
+            for (int y = -1; y <= 1; y++)
+            {
+                // Not quite to the edge, because the sprite's own corners are empty.
+                Vector3 offset = sprite.center + new Vector3(sprite.extents.x * x, sprite.extents.y * y, 0f) * 0.85f;
+                Vector3 from = spot + flat * Vector3.Scale(offset, scale) + normal * 0.3f;
+                if (!Physics.Raycast(from, -normal, out RaycastHit hit, 0.4f, groundLayerMask)
+                    || Vector3.Dot(hit.normal, normal) < 0.95f) return false;
+            }
+        return true;
+    }
+
+    // Overriding the root directly is safe: the Rigidbody is kinematic by now and nothing else drives it.
+    private void Place(Vector3 point, Vector3 normal, float yaw)
+        => transform.SetPositionAndRotation(point + normal * groundClearance, FlatAgainst(normal, yaw));
+
+    private Quaternion FlatAgainst(Vector3 normal, float yaw)
+    {
+        if (normal.y < 0.5f)
+        {
+            // On a wall: at whatever angle it hit, except upright, which looks like it's still standing.
+            float roll = Mathf.DeltaAngle(0f, _roll);
+            if (Mathf.Abs(roll) < 75f) roll = roll < 0f ? -80f : 80f;
+            return Quaternion.LookRotation(-normal, Vector3.up) * Quaternion.Euler(0f, 0f, roll);
+        }
+        // On a floor: on its back, head away from the way it was facing, tipped to match any slope.
+        return Quaternion.FromToRotation(Vector3.up, normal) * Quaternion.Euler(90f, yaw, 0f);
     }
 }

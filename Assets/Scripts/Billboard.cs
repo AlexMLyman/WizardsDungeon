@@ -12,6 +12,10 @@ public class Billboard : MonoBehaviour
     [Tooltip("Rocks side-to-side (Z tilt) on top of the camera-facing rotation while an EnemyBrain found on a parent reports it's moving. Lives here rather than in EnemySquashHop because both would otherwise write to rotation and fight over it - one owner avoids that. Driven by EnemyBrain's shared WalkPhase rather than its own timer, so it and the hop can't drift out of sync.")]
     [SerializeField] private float waddleAngle = 15f;
 
+    /// <summary>How far the sprite has tipped over while facing the camera, in degrees.</summary>
+    public float Roll { get; private set; }
+    private float _lean, _rollTo, _leanTo, _settle;
+
     private EnemyBrain _brain;
 
     void Start()
@@ -34,6 +38,17 @@ public class Billboard : MonoBehaviour
     void OnDisable()
     {
         CinemachineCore.CameraUpdatedEvent.RemoveListener(OnCameraUpdated);
+    }
+
+    /// <summary>
+    /// Knocks the sprite over, for bodies in the air. roll turns it sideways, and can be more than a full
+    /// turn; lean tips its head away from the camera. Higher settle is a sharper jolt that stops sooner.
+    /// </summary>
+    public void Knock(float roll, float lean, float settle)
+    {
+        _rollTo = Roll + roll;
+        _leanTo = lean;
+        _settle = settle;
     }
 
     private void OnCameraUpdated(CinemachineBrain brain)
@@ -69,12 +84,16 @@ public class Billboard : MonoBehaviour
         // Billboard running (so corpses keep facing the camera). Without it, the waddle would
         // freeze at whatever tilt it had the instant the brain got disabled instead of going to
         // zero, since IsMoving/WalkPhase stop updating but keep their last value.
+        // Fastest right after the hit, then easing off.
+        float settled = 1f - Mathf.Exp(-_settle * Time.deltaTime);
+        Roll = Mathf.Lerp(Roll, _rollTo, settled);
+        _lean = Mathf.Lerp(_lean, _leanTo, settled);
         float waddleZ = 0f;
         if (_brain != null && _brain.enabled && _brain.IsMoving)
         {
             waddleZ = Mathf.Sin(_brain.WalkPhase) * waddleAngle;
         }
 
-        transform.rotation = facingRotation * Quaternion.Euler(0f, 0f, waddleZ);
+        transform.rotation = facingRotation * Quaternion.Euler(_lean, 0f, waddleZ + Roll);
     }
 }

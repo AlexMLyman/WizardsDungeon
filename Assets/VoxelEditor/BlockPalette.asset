@@ -19,6 +19,7 @@ MonoBehaviour:
     side: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
     bottom: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
     theme: {fileID: 11400000, guid: d010fe68695b5894d9d9a97121ab9454, type: 2}
+    lava: {fileID: 0}
     north: {fileID: 0}
     east: {fileID: 0}
     south: {fileID: 0}
@@ -29,6 +30,7 @@ MonoBehaviour:
     side: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
     bottom: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
     theme: {fileID: 11400000, guid: d010fe68695b5894d9d9a97121ab9454, type: 2}
+    lava: {fileID: 0}
     north: {fileID: 0}
     east: {fileID: 0}
     south: {fileID: 0}
@@ -39,6 +41,18 @@ MonoBehaviour:
     side: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
     bottom: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
     theme: {fileID: 11400000, guid: d010fe68695b5894d9d9a97121ab9454, type: 2}
+    lava: {fileID: 0}
+    north: {fileID: 0}
+    east: {fileID: 0}
+    south: {fileID: 0}
+    west: {fileID: 0}
+  - name: Lava
+    symbol: ~
+    top: {fileID: 2100000, guid: c8ec827eb30960f4293ecac34e7cb6cc, type: 2}
+    side: {fileID: 2100000, guid: c8ec827eb30960f4293ecac34e7cb6cc, type: 2}
+    bottom: {fileID: 2100000, guid: c8ec827eb30960f4293ecac34e7cb6cc, type: 2}
+    theme: {fileID: 0}
+    lava: {fileID: 11400000, guid: 74bc7383da553bf4c81d328742458f26, type: 2}
     north: {fileID: 0}
     east: {fileID: 0}
     south: {fileID: 0}

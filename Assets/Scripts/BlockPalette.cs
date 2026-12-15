@@ -32,6 +32,9 @@ public class BlockPalette : ScriptableObject
         [Tooltip("Optional. Adds automatic floor edges, floor patches and patterned walls.")]
         public TileTheme theme;
 
+        [Tooltip("Optional. Makes this block lava: its top is sunk below the floor, and it burns whatever lands in it.")]
+        public LavaSettings lava;
+
         [Header("Optional per-side overrides")]
         public Material north, east, south, west;
 

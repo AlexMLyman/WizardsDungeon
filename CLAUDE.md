@@ -29,7 +29,8 @@ The notes can be stale; check them against the code.
 - 1-bit environment tiles use the `Custom/EnvironmentTile` shader; `EnvironmentPalette` sets their shared color.
 - WebGL uses the `Mobile` quality level on purpose.
 - Infinite ammo. Mana is the resource, intended for special attacks that aren't built yet.
-- Enemy behavior is one state machine per enemy (`EnemyBrain`: one enum, one switch). No NavMesh.
+- Enemy behavior is one state machine per enemy (`EnemyBrain`: one enum, one switch). No NavMesh: enemies walk using `LevelNav`, read from the voxel grid.
+- Lava is a block type (a `BlockPalette` entry with a `LavaSettings`), not a separate object placed in the scene.
 - `Phantom` is the only enemy being implemented. `Goblin` and `Devil`, mentioned in the notes, are out of scope and no longer in `Starter.unity`.
 
 ## Working in this project

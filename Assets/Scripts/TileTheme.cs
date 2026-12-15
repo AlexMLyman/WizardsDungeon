@@ -65,8 +65,8 @@ public class TileTheme : ScriptableObject
     [Header("Ramps")]
     [Tooltip("Walking surface. Four tiles side by side: no rail, left rail, right rail, both rails.")]
     public Material ramp;
-    [Tooltip("Exposed sides. Two tiles wide, rising left to right. Bottom half for lower blocks, " +
-             "top half for upper ones, so the bricks match.")]
+    [Tooltip("Exposed sides. Two tiles wide, rising left to right, and two high, so the bricks " +
+             "match at any height (see Wall Sheet).")]
     public Material rampSide;
 
     [Header("Floor patches")]
@@ -79,13 +79,14 @@ public class TileTheme : ScriptableObject
     public List<WeightedMaterial> centerPatches = new List<WeightedMaterial>();
 
     [Header("Walls")]
-    [Tooltip("One column of 16 tiles, 16 px each. From the bottom: lower bricks, upper bricks, " +
-             "window (lower, upper), pillar base, pillar shaft (lower, upper), pillar top (lower, upper).")]
+    [Tooltip("One column of 16 tiles, 16 px each. The brick courses swap every block going up, so each " +
+             "piece has two versions. From the bottom: bricks, window, pillar base, pillar shaft, pillar top, " +
+             "two of each. The top tile must stay black: wall outlines use it.")]
     public Material wallSheet;
     public bool pillars = true;
     public bool windows = true;
     [Tooltip("Materials to paint on single walls in Face mode, such as windows. Each texture is two " +
-             "tiles high, so the bricks match: bottom half for lower blocks, top half for upper ones. " +
+             "tiles high, so the bricks match at any height (see Wall Sheet). " +
              "Also add them to the BlockPalette's Face Materials.")]
     public List<Material> wallPaint = new List<Material>();
 
@@ -94,7 +95,11 @@ public class TileTheme : ScriptableObject
     public Material ceiling;
 
     public const int SheetRows = 16;
-    private const int WindowRow = 2, PillarBaseRow = 4, PillarShaftRow = 5, PillarTopRow = 7;
+    public const int BrickCycle = 2; // blocks before the brick courses repeat going up
+    private const int WindowRow = 2, PillarBaseRow = 4, PillarShaftRow = 6, PillarTopRow = 8;
+
+    /// <summary>Which of the two versions of a brick tile fits a block's y.</summary>
+    public static int BrickVersion(int layer) => (layer % BrickCycle + BrickCycle) % BrickCycle;
 
     /// <summary>Floor tile with at least one edge. line and along locate it on its wall.</summary>
     public Material FloorEdge(int mask, int side, int line, int along, int seed)
@@ -185,13 +190,13 @@ public class TileTheme : ScriptableObject
         => windows && width >= 3 && width % 2 == 1 && i == width / 2 ? WallFeature.Window : WallFeature.Bricks;
 
     /// <summary>Which tile of the wall sheet to use, counted from the bottom of the sheet.</summary>
-    /// <param name="layer">The block's y, which keeps brick courses alternating up the wall.</param>
+    /// <param name="layer">The block's y, which keeps the brick courses running evenly up the wall.</param>
     public int WallTile(WallFeature feature, int layer, int row, int height)
     {
-        int bricks = layer & 1; // lower and upper tiles alternate so the courses do too
+        int bricks = BrickVersion(layer);
         bool top = row == height - 1;
         if (feature == WallFeature.Pillar)
-            return row == 0 ? PillarBaseRow : (top ? PillarTopRow : PillarShaftRow) + bricks;
+            return (row == 0 ? PillarBaseRow : top ? PillarTopRow : PillarShaftRow) + bricks;
         return feature == WallFeature.Window && top ? WindowRow + bricks : bricks;
     }
 

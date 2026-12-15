@@ -675,6 +675,77 @@ its own independently-configurable `squashStretchSpeed`.
   to grant mana on kill, see `PlayerStats.cs` above. Left here so the history of "this was
   once considered for deletion" isn't lost, not because it's still deferred.
 
+## Level generator, rooms and enemy movement (2026-12-15)
+
+Levels and enemies are being built together in rounds (see `DESIGN.md`). Round 1 is in
+`Assets/Scenes/Generated.unity`: rooms, Phantoms, a start and an exit. Larger rooms with their own
+layouts and heights followed after the first playtest.
+
+- **`LevelGenerator`** (on the `Level` object) fills the `VoxelLevel` with rooms, one wall apart, joined
+  by one-block-high doorways or passages. The exit goes in the room the most doorways from the start.
+  The same seed gives the same level. `Generate` replaces everything, including hand edits; locking
+  single rooms isn't built yet.
+  - Big rooms use one of nine layouts in `MakeRoom`: Pillars, Balcony, Platform, Pit, Split, Gallery,
+    Corner, Bridge, Island. Each is used once before any repeats, then turned and mirrored. The layout is
+    in the room object's name. To add one, add it to the `Layout` enum (between Pillars and Island) and the
+    switch. Every level gets at least one of the two lava layouts, Bridge and Island.
+  - A new room is placed at whatever height makes the floors meet at the doorway, so doorways can open
+    onto ledges. Passages with a ramp change height too. Rooms never overlap from above.
+  - Every height has a ramp except a Corner room's perch, which holds coins and needs a mantle.
+- **`Room`** components under `[Rooms]` hold each room's floor rectangles, doorways and role.
+- **`LevelNav`** reads walkable cells and ramps from the blocks and keeps one map of distances to the
+  player, shared by every enemy. It is recalculated only when the player changes cell. Enemies use ramps
+  but never ledges; if the player is on a perch they gather below it. Any hand-built `VoxelLevel` can use
+  it: add the component.
+- Enemies slide along walls when a step is blocked. Without that, a chasing enemy stuck for good on the
+  first corner it clipped, because its route is checked more coarsely than each step.
+- **`EnemyBrain`** is now `Patrol -> Fight <-> Windup`. Patrol wanders. An enemy wakes for good when it
+  sees the player, the player enters its room, or it is hurt. Fight circles at `preferredDistance`
+  between shots and chases through doorways when it can't see the player. Without a `LevelNav` it only
+  avoids walls and doesn't chase. This replaces the fixed patrol line and the `Cooldown` state
+  described in the older section below.
+- **Deaths** should have momentum. A hit throws the body (`force / mass`, capped at `maxLaunch`), it
+  gets one sharp turn that eases off (`Billboard.Knock`: random, usually 100 degrees or so, now and then a
+  full cartwheel) and rocks back if hit head-on, so it's clearly dead at once, and the flight ends on the first impact: it
+  splats on a wall at the angle it hit, or lands and slides on a floor. `LieDown` shifts it up to 1.5 m so the
+  whole sprite lies on the surface; a wall with no room for it drops it to the floor. Never left upright on a
+  wall. While flying its collider is a small box (`bodySize`), because the full-size one catches on everything.
+  Tried and rejected: tumbling until still (hard to tell who was dead), darkening corpses, just falling
+  over on the spot (no momentum), spinning every body (silly), and tipping at
+  a steady speed to a fixed angle (slow, no impact). This replaces the settling described under "Enemy system" above.
+- **Weapon kick** (`impactForce`, set on each weapon in each scene): shotgun 225, staff 100, machine gun 60,
+  which throw a body at 45, 20 and 12 m/s. `hitForceMultiplier` on enemies sets the shove from hits that
+  don't kill.
+- **`LevelExit`** moves on to the next seed while playing. This is for testing; what follows a level
+  isn't decided.
+
+## Lava (2026-12-15)
+
+- Lava is a block type: any `BlockPalette` entry with a `LavaSettings` asset (`Assets/VoxelEditor/Lava.asset`).
+  Paint it in place of floor blocks and bake. `VoxelLevel` sinks its surface a quarter block below the floor,
+  draws the strip of wall around it, adds one `GlowSource` per pool, and gives it a solid collider with a
+  `Lava` component. There's no trigger: whatever lands on the collider checks for `Lava`.
+- **Player** (`FirstPersonController.TouchLava`): 15 damage and thrown 3.5 m up with full steering and a
+  fresh air dash. The height is the same whether or not jump is held. One bounce gets you out from the middle
+  of a three-cell pool; running straight across one costs three. Falling in next to the edge while pushing
+  towards it mantles out unhurt.
+- **Enemies** treat lava as a wall when walking (`LevelNav`), so they never walk in. If the player is across
+  it they gather on the near side. One pushed in dies and counts as a kill; the kick is strong enough to do it.
+  Bodies that land in lava sink (`Enemy.Sink`).
+- The kick pushes a living enemy twice: through `TakeDamage`, and by adding `kickForce` straight to its
+  Rigidbody, which `TakeDamage` has just made non-kinematic. The second is nearly all of it, so
+  `hitForceMultiplier` hardly affects the kick.
+- **Look:** `Custom/Lava` slides two copies of a noise texture past each other a whole pixel at a time and
+  splits the sum into four flat colors. Too much black crust reads as safe floor.
+- Coyote time doesn't work: `lastGroundedTime` is never set. Noticed while testing jumps over lava, not changed.
+
+## Mantling (2026-12-15)
+
+A full jump reaches about 2.5 m and a block is 3 m, so `FirstPersonController` pulls the player up the
+rest of the way. It needs the player in the air, pushing towards a wall, with a flat top at most
+`mantleReach` (1.5 m) above their feet and room to stand. It waits until the jump has nearly peaked. The
+jump height was left alone on purpose.
+
 ## Ranged enemy attack: `EnemyBrain` state machine + dodgeable projectiles
 
 `Phantom` can now actually attack: it notices the player, telegraphs, and fires a real projectile
@@ -929,8 +1000,12 @@ scattered at random all looked bad. Keep placement rule-based.
 - **Floor patches** are either four corner pieces meeting at one point or one whole tile. They never
   touch each other.
 - **Walls** repeat one 16x16 brick tile: Kenney's own layout, with the end bricks of every other row
-  extended so they join across tiles. The original's black border showed a seam every 3 m. Lower and
-  upper tiles swap the row order so courses keep alternating. All wall tiles are in
+  extended so they join across tiles. The original's black border showed a seam every 3 m. Each tile is
+  mortar, then five courses, the top one 3 px tall instead of 2. That fills 16 px exactly, so blocks stack
+  to any height without a seam. Two versions swap the course order (`TileTheme.BrickVersion`).
+  `VoxelLevel.AddWallOutline` draws black lines only where a wall ends: its top and its corners. The user
+  wants black outlines at edges, but no double line across the middle of a wall.
+  All wall tiles are in
   `Assets/Sprites/1-bit/dungeon/wall_sheet.png` (listed in `TileTheme.wallSheet`'s tooltip).
   A sheet of irregular, non-repeating bricks was tried and rejected: the user wants the plain
   regularity of an 80s/90s game on a 16x16 grid.
@@ -938,7 +1013,7 @@ scattered at random all looked bad. Keep placement rule-based.
   evenly spaced pillars on stretches of 7 or more cells, and a window centered in odd gaps. Equal
   walls therefore match. Walls one block high get no pillars.
 - **Painted windows**: `TileTheme.wallPaint` materials are two tiles high so their bricks line up on
-  either layer. Paint them in Face mode (`,` and `.` cycle). They must also be in the palette's Face
+  any layer. Paint them in Face mode (`,` and `.` cycle). They must also be in the palette's Face
   Materials.
 - **Ceiling**: one repeating tile on the underside of every themed block, dimmed with the material's
   `_Shade`. Unused alternatives: `ceiling_grid`, `ceiling_studs`, `ceiling_beams`.

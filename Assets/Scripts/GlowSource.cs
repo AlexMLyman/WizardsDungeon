@@ -115,6 +115,15 @@ public class GlowSource : MonoBehaviour
 
     private void OnValidate() => ApplyHalo();
 
+    /// <summary>For lights made in code, such as the one over a lava pool.</summary>
+    public void Configure(Color lightColor, float reach, float lightStrength)
+    {
+        ownColor = true;
+        color = lightColor;
+        radius = reach;
+        strength = lightStrength;
+    }
+
     private void Update()
     {
         if (!Application.isPlaying) return;

@@ -129,8 +129,13 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     //  Block edits
     // =====================================================================
 
+    public IEnumerable<Vector3Int> Cells => map.Keys;
+    public IEnumerable<Vector3Int> RampAnchors => ramps.Keys;
+    public bool IsRampCell(Vector3Int p) => RampFills(p, out _, out _);
     public bool Has(Vector3Int p) => map.ContainsKey(p);
     public int GetBlock(Vector3Int p) => map.TryGetValue(p, out var b) ? b : -1;
+    public bool IsLava(Vector3Int p) => LavaAt(p) != null;
+    private LavaSettings LavaAt(Vector3Int p) => palette != null && map.TryGetValue(p, out var b) ? palette.Get(b)?.lava : null;
 
     public bool SetBlock(Vector3Int p, int block)
     {
@@ -230,6 +235,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
             var bt = palette.Get(kv.Value);
             if (bt == null) continue;
             Vector3Int p = kv.Key;
+            if (bt.lava != null) { AddLavaFaces(p, bt.lava, B); continue; }
             for (int fi = 0; fi < Dirs.Length; fi++)
             {
                 Vector3Int d = Dirs[fi];
@@ -252,12 +258,13 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
                 }
                 else if (bt.theme != null && bt.theme.wallPaint.Contains(mat))
                 {
-                    uv = new Rect(0f, (p.y & 1) * 0.5f + UvInset, 1f, 0.5f - 2f * UvInset);
+                    uv = new Rect(0f, TileTheme.BrickVersion(p.y) * BrickTile + UvInset, 1f, BrickTile - 2f * UvInset);
                 }
                 if (mat != null)
                 {
                     int rot = rotations.TryGetValue((p, fi), out var rr) ? rr : 0;
                     AddFace(B(mat), p, d, rot, uv);
+                    if (d.y == 0 && bt.theme != null && bt.theme.wallSheet != null) AddWallOutline(B(bt.theme.wallSheet), p, d);
                 }
                 if (fi == 2 && bt.theme != null && !overrides.ContainsKey((p, fi))) AddBorderJoins(bt.theme, p, B);
             }
@@ -270,10 +277,85 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         }
 
         BuildChildren(parent, batches);
+        AddLavaLights(parent);
     }
 
     private static readonly Rect FullTile = new Rect(0f, 0f, 1f, 1f);
+    private const float BrickTile = 1f / TileTheme.BrickCycle; // one tile of a texture that covers the cycle
     private const float UvInset = 0.0002f; // stay off the tiles above and below in a shared texture
+
+    // ---- lava ----
+
+    /// <summary>How far the lava's surface is below the top of its block, in blocks.</summary>
+    public const float LavaDepth = 0.25f;
+
+    private void AddLavaFaces(Vector3Int p, LavaSettings lava, Func<Material, MeshBatch> B)
+    {
+        if (lava.surface == null) return;
+        float s = cellSize, top = (p.y + 1 - LavaDepth) * s;
+        bool covered = map.ContainsKey(p + Vector3Int.up);
+        if (!covered)
+            B(lava.surface).AddQuad(new Vector3((p.x + 1) * s, top, p.z * s), new Vector3(p.x * s, top, p.z * s),
+                new Vector3(p.x * s, top, (p.z + 1) * s), new Vector3((p.x + 1) * s, top, (p.z + 1) * s), Vector3.up, 0, FullTile);
+
+        foreach (var d in Dirs)
+        {
+            if (d.y != 0) continue;
+            Vector3Int q = p + d;
+            Vector3 middle = new Vector3((p.x + 0.5f) * s, p.y * s, (p.z + 0.5f) * s) + (Vector3)d * (s * 0.5f);
+            Vector3 right = Vector3.Cross(Vector3.up, d) * (s * 0.5f);
+            if (!map.TryGetValue(q, out int beside))
+            {
+                // Open at the side, so the lava itself shows.
+                Vector3 high = Vector3.up * (covered ? s : s * (1f - LavaDepth));
+                B(lava.surface).AddQuad(middle - right, middle + right, middle + right + high, middle - right + high, d, 0, FullTile);
+                continue;
+            }
+            var bt = palette.Get(beside);
+            if (covered || bt == null || bt.lava != null) continue;
+
+            // The strip of wall between the lava and the top of the block beside it, facing the lava.
+            bool sheet = bt.theme != null && bt.theme.wallSheet != null;
+            Material mat = sheet ? bt.theme.wallSheet : bt.Side(BlockPalette.Facing.North);
+            if (mat == null) continue;
+            const float tile = 1f / TileTheme.SheetRows;
+            Rect uv = sheet
+                ? new Rect(0f, (TileTheme.BrickVersion(p.y) + 1 - LavaDepth) * tile, 1f, LavaDepth * tile - UvInset)
+                : new Rect(0f, 1f - LavaDepth, 1f, LavaDepth);
+            Vector3 low = Vector3.up * (s * (1f - LavaDepth)), full = Vector3.up * s;
+            B(mat).AddQuad(middle + right + low, middle - right + low, middle - right + full, middle + right + full, -d, 0, uv);
+            if (sheet) AddWallOutline(B(mat), q, -d);
+        }
+    }
+
+    // One light in the middle of each pool. It's just above the floor so that it reaches the floor too.
+    private void AddLavaLights(Transform parent)
+    {
+        var seen = new HashSet<Vector3Int>();
+        var pool = new List<Vector3Int>();
+        foreach (var start in map.Keys)
+        {
+            LavaSettings lava = LavaAt(start);
+            if (lava == null || lava.glowStrength <= 0f || map.ContainsKey(start + Vector3Int.up) || !seen.Add(start)) continue;
+            pool.Clear();
+            pool.Add(start);
+            var bounds = new Bounds(CellToLocalCenter(start), Vector3.one * cellSize);
+            for (int i = 0; i < pool.Count; i++)
+                foreach (var d in Dirs)
+                {
+                    Vector3Int n = pool[i] + d;
+                    if (d.y != 0 || LavaAt(n) != lava || map.ContainsKey(n + Vector3Int.up) || !seen.Add(n)) continue;
+                    pool.Add(n);
+                    bounds.Encapsulate(new Bounds(CellToLocalCenter(n), Vector3.one * cellSize));
+                }
+
+            var go = new GameObject("Lava Light");
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = new Vector3(bounds.center.x, bounds.max.y + 0.5f, bounds.center.z);
+            float reach = new Vector2(bounds.extents.x, bounds.extents.z).magnitude + lava.glowReach;
+            go.AddComponent<GlowSource>().Configure(lava.glowColor, reach, lava.glowStrength);
+        }
+    }
 
     // ---- automatic floor ----
 
@@ -332,7 +414,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     }
 
     private bool HasVisibleEdge(Vector3Int p, int side)
-        => map.ContainsKey(p) && !map.ContainsKey(p + Vector3Int.up) && !RampFills(p + Vector3Int.up, out _, out _)
+        => map.ContainsKey(p) && !IsLava(p) && !map.ContainsKey(p + Vector3Int.up) && !RampFills(p + Vector3Int.up, out _, out _)
            && (FloorEdgeMask(p) & side) != 0;
 
     // v is the point at the south-west corner of cell v. All four tiles around it must be open floor.
@@ -402,6 +484,34 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         return new Rect(0f, theme.WallTile(feature, p.y, row, height) * h + UvInset, 1f, h - 2f * UvInset);
     }
 
+    // Black lines where a wall ends: along its top and down its corners, but never across the middle.
+    // The line along the bottom is part of the tiles.
+    private void AddWallOutline(MeshBatch b, Vector3Int p, Vector3Int d)
+    {
+        Vector3Int right = Vector3Int.RoundToInt(Vector3.Cross(Vector3.up, d));
+        AddLineIfWallEnds(b, p, d, right, Vector3Int.up);
+        AddLineIfWallEnds(b, p, d, -right, Vector3Int.up);
+        AddLineIfWallEnds(b, p, d, Vector3Int.up, right);
+    }
+
+    private void AddLineIfWallEnds(MeshBatch b, Vector3Int p, Vector3Int d, Vector3Int side, Vector3Int along)
+    {
+        Vector3Int next = p + side;
+        if (map.ContainsKey(next) && !IsLava(next) && (!map.ContainsKey(next + d) || IsLava(next + d))) return; // the wall carries on
+        const float px = 1f / 16f, lift = 0.003f;
+        var black = new Rect(0.25f, 1f - 0.75f / TileTheme.SheetRows, 0.5f, 0.5f / TileTheme.SheetRows);
+        Vector3 middle = CellToLocalCenter(p) + (Vector3)d * (cellSize * 0.5f + lift)
+            + (Vector3)side * (cellSize * (0.5f - px * 0.5f));
+        // AddQuad wants its corners in the same order as the wall face behind it.
+        Vector3 u = (Vector3)Vector3Int.RoundToInt(Vector3.Cross(Vector3.up, d)), v = Vector3.up;
+        u *= cellSize * 0.5f * (along.y == 0 ? 1f : px);
+        v *= cellSize * 0.5f * (along.y == 0 ? px : 1f);
+        // Reach out as far as the line is lifted, so the lines on two sides of a corner meet exactly.
+        u += u.normalized * lift;
+        v += v.normalized * lift;
+        b.AddQuad(middle - u - v, middle + u - v, middle + u + v, middle - u + v, d, 0, black);
+    }
+
     // How many more exposed wall faces continue from p in one direction. Floor and ceiling slabs
     // are other block types, so they end the wall.
     private int CountFaces(Vector3Int p, Vector3Int d, Vector3Int step)
@@ -429,7 +539,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         // Side or back of a ramp standing on this floor. Its low end is where you walk on.
         if (RampFills(above, out var anchor, out var climb)) return !(anchor == above && climb == d);
         // A ramp climbing straight up to this block joins the floor, so it isn't a drop.
-        if (map.ContainsKey(beside)) return false;
+        if (map.ContainsKey(beside)) return IsLava(beside);
         return !(RampFills(beside, out anchor, out climb) && anchor != beside && climb == -d);
     }
 
@@ -506,8 +616,8 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         // Everything below is skipped where a wall, floor or second ramp already covers it.
         Material sideMat = theme != null && theme.rampSide != null ? theme.rampSide : bt.Side(BlockPalette.Facing.North);
         if (sideMat == null) return;
-        float v = theme != null && theme.rampSide != null ? (a.y & 1) * 0.5f : 0f;
-        float vh = theme != null && theme.rampSide != null ? 0.5f : 1f;
+        float v = theme != null && theme.rampSide != null ? TileTheme.BrickVersion(a.y) * BrickTile : 0f;
+        float vh = theme != null && theme.rampSide != null ? BrickTile : 1f;
         Rect lowHalf = new Rect(0f, v + UvInset, 0.5f, vh - 2f * UvInset);
         Rect highHalf = new Rect(0.5f, v + UvInset, 0.5f, vh - 2f * UvInset);
 
@@ -525,7 +635,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
 
         bool sheet = theme != null && theme.wallSheet != null;
         Material plain = sheet ? theme.wallSheet : bt.Side(BlockPalette.Facing.North);
-        Rect plainUv = sheet ? new Rect(0f, (a.y & 1) / (float)TileTheme.SheetRows + UvInset, 1f, 1f / TileTheme.SheetRows - 2f * UvInset) : FullTile;
+        Rect plainUv = sheet ? new Rect(0f, TileTheme.BrickVersion(a.y) / (float)TileTheme.SheetRows + UvInset, 1f, 1f / TileTheme.SheetRows - 2f * UvInset) : FullTile;
         if (plain != null && !map.ContainsKey(high + climb))
             B(plain).AddQuad(b0, b1, t1, t0, climb, 0, plainUv);
         Material under = theme != null && theme.ceiling != null ? theme.ceiling : bt.Bottom;
@@ -566,7 +676,6 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
 
         if (mergeColliders)
         {
-            var occ = new HashSet<Vector3Int>(map.Keys);
             var visited = new HashSet<Vector3Int>();
             var keys = new List<Vector3Int>(map.Keys);
             keys.Sort((a, b) => a.y != b.y ? a.y - b.y : (a.z != b.z ? a.z - b.z : a.x - b.x));
@@ -574,9 +683,10 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
             {
                 if (visited.Contains(p)) continue;
                 int len = 0;
-                while (occ.Contains(new Vector3Int(p.x + len, p.y, p.z)))
+                LavaSettings lava = LavaAt(p);
+                for (var q = p; map.ContainsKey(q) && LavaAt(q) == lava; q.x++)
                 {
-                    visited.Add(new Vector3Int(p.x + len, p.y, p.z));
+                    visited.Add(q);
                     len++;
                 }
                 MakeBox(col, p, len);
@@ -619,14 +729,17 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
 
     private void MakeBox(Transform parent, Vector3Int p, int lenX)
     {
-        var go = new GameObject($"Box_{p.x}_{p.y}_{p.z}");
+        LavaSettings lava = LavaAt(p);
+        float height = lava != null ? cellSize * (1f - LavaDepth) : cellSize;
+        var go = new GameObject($"{(lava != null ? "Lava" : "Box")}_{p.x}_{p.y}_{p.z}");
         go.layer = gameObject.layer; // ground checks and line of sight look for Environment
         go.transform.SetParent(parent, false);
         go.transform.localPosition = new Vector3(
             (p.x + lenX * 0.5f) * cellSize,
-            (p.y + 0.5f) * cellSize,
+            p.y * cellSize + height * 0.5f,
             (p.z + 0.5f) * cellSize);
-        go.AddComponent<BoxCollider>().size = new Vector3(lenX * cellSize, cellSize, cellSize);
+        go.AddComponent<BoxCollider>().size = new Vector3(lenX * cellSize, height, cellSize);
+        if (lava != null) go.AddComponent<Lava>().settings = lava;
         go.isStatic = true;
     }
 
