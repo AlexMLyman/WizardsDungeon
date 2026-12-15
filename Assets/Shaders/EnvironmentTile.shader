@@ -1,6 +1,7 @@
 // Unlit shader for the 1-bit wall/floor tiles. The texture is only used as a mask: black texels
 // stay black and every other texel is drawn in one shared color. That color comes from the
 // EnvironmentPalette component in the scene, or from _TileColor if the scene has none.
+// Tiles near a GlowProp (torch, lantern, brazier) are tinted towards the glow color in chunky steps.
 Shader "Custom/EnvironmentTile"
 {
     Properties
@@ -30,6 +31,16 @@ Shader "Custom/EnvironmentTile"
         // Set by EnvironmentPalette. w is 0 when no palette is active.
         half4 _EnvironmentColor;
 
+        // Glow color and, in w, 1 + overall strength (0 when no palette is active).
+        half4 _GlowColor;
+
+        // Set by GlowProp. xyz is the flame, w how far it reaches.
+        #define MAX_GLOWS 12
+        #define TEXEL 0.1875 // 3 m tile / 16 pixels
+        float4 _GlowPos[MAX_GLOWS];
+        float _GlowStrength[MAX_GLOWS];
+        float _GlowCount;
+
         struct Attributes
         {
             float4 positionOS : POSITION;
@@ -41,6 +52,7 @@ Shader "Custom/EnvironmentTile"
         {
             float4 positionCS : SV_POSITION;
             float2 uv : TEXCOORD0;
+            float3 positionWS : TEXCOORD1;
             UNITY_VERTEX_OUTPUT_STEREO
         };
 
@@ -49,7 +61,8 @@ Shader "Custom/EnvironmentTile"
             Varyings o = (Varyings)0;
             UNITY_SETUP_INSTANCE_ID(input);
             UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-            o.positionCS = TransformObjectToHClip(input.positionOS.xyz);
+            o.positionWS = TransformObjectToWorld(input.positionOS.xyz);
+            o.positionCS = TransformWorldToHClip(o.positionWS);
             o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
             return o;
         }
@@ -64,12 +77,41 @@ Shader "Custom/EnvironmentTile"
             #pragma fragment Frag
             #pragma multi_compile_instancing
 
+            // 0..1 in five steps, one value per tile pixel.
+            half Glow(float3 ws, float3 n)
+            {
+                // Nudged off the surface so rounding can't land on either side of it.
+                float3 p = (floor((ws + n * 0.01) / TEXEL) + 0.5) * TEXEL;
+                half glow = 0;
+                int count = (int)_GlowCount;
+                for (int i = 0; i < MAX_GLOWS; i++)
+                {
+                    if (i >= count) break;
+                    float3 toFlame = _GlowPos[i].xyz - p;
+                    half g = saturate(1 - length(toFlame) / _GlowPos[i].w);
+                    // Surfaces facing away stay dark, such as the far side of the wall.
+                    g = dot(toFlame, n) > 0 ? ceil(g * 5) * 0.2 * _GlowStrength[i] : 0;
+                    glow = max(glow, g);
+                }
+                return glow;
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 half3 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
                 half mask = step(0.05, max(tex.r, max(tex.g, tex.b)));
                 half3 color = lerp(_TileColor.rgb, _EnvironmentColor.rgb, _EnvironmentColor.w);
-                return half4(color * mask * _Shade, 1);
+                color *= _Shade;
+
+                float3 n = normalize(cross(ddx(input.positionWS), ddy(input.positionWS)));
+                n = dot(n, _WorldSpaceCameraPos - input.positionWS) < 0 ? -n : n;
+                if (mask > 0 && _GlowCount > 0 && _GlowColor.w > 1)
+                {
+                    half glow = Glow(input.positionWS, n);
+                    half3 warm = _GlowColor.rgb * (0.4 + 0.6 * glow) * lerp(_Shade, 1, 0.25);
+                    color = lerp(color, warm, glow * (_GlowColor.w - 1));
+                }
+                return half4(color * mask, 1);
             }
             ENDHLSL
         }

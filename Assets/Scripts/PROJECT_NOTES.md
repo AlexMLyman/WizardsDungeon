@@ -956,6 +956,14 @@ scattered at random all looked bad. Keep placement rule-based.
   met in the middle, and a bare line looked empty.
 - **Outside corners**: the tile diagonal to a wall or drop gets a one-pixel join (`AddBorderJoins`), so
   the border runs all the way around.
+- **Dressing** (blood, bones, slime, pentagram) is placed off the grid with `Tools > Dressing`
+  (`DressingWindow`). Each piece is a plain unlit SpriteRenderer under a `Dressing` object, with no
+  collider. The sprite list is `Assets/VoxelEditor/DressingSet.asset`.
+- **Torch, lantern, brazier** (`Assets/Prefabs/Props`, placed from the same window): `GlowProp` plays
+  the flame frames and sends the nearest 12 flames to `EnvironmentTile.shader`, which tints tiles in
+  chunky steps. `GlowHalo.shader` draws the halo. Color and strength are on `EnvironmentPalette`;
+  reach and flicker are on each prefab. There are no shadows, so light can reach the floor of the
+  room next door. Tiles are assumed to be 3 m and lined up with the world grid (`TEXEL`).
 - **Room height** can vary. An optional `[HEIGHT]` section in a text map lowers the ceiling per cell,
   in blocks; by hand, place blocks on an upper layer. Brick courses follow the block's y, so walls
   line up across height changes.
