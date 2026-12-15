@@ -29,6 +29,9 @@ public class BlockPalette : ScriptableObject
         [Tooltip("Falls back to Side, then Top, if empty.")]
         public Material bottom;
 
+        [Tooltip("Optional. Adds automatic floor edges, floor patches and patterned walls.")]
+        public TileTheme theme;
+
         [Header("Optional per-side overrides")]
         public Material north, east, south, west;
 

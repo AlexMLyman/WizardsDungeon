@@ -922,6 +922,53 @@ retune once it's actually visible in-game, same caveat as the pushback ring abov
   (was 0.8) and shadows are off. The `PC` level also copies depth and opaque textures every frame,
   which this game doesn't use.
 
+## Automatic room tiles (2026-12-15)
+
+`TileTheme.cs` (asset: `Assets/VoxelEditor/DungeonTheme.asset`) holds the art and rules. A block
+type in `BlockPalette` can point to a theme. `VoxelLevel.RebuildSurface()` applies it every time.
+Nothing is stored per face: picks come from position, the rules and `lookSeed` ("Shuffle Look"
+changes it). Faces painted by hand are stored as overrides and always win.
+
+A first version picked tiles at random, weighted to match the hand-drawn `Starter` floor. The user
+rejected it: missing and thick edges side by side, unrelated debris, and columns and windows
+scattered at random all looked bad. Keep placement rule-based.
+
+- **Floor edges** are always drawn where the floor meets a wall or a drop. Thickness (thin, medium,
+  thick) follows smooth noise along the wall, so thin never sits next to thick. A ramp climbing to a
+  ledge counts as joined, not as a drop.
+- **Floor patches** are either four corner pieces meeting at one point or one whole tile. They never
+  touch each other.
+- **Walls** repeat one 16x16 brick tile: Kenney's own layout, with the end bricks of every other row
+  extended so they join across tiles. The original's black border showed a seam every 3 m. Lower and
+  upper tiles swap the row order so courses keep alternating. All wall tiles are in
+  `Assets/Sprites/1-bit/dungeon/wall_sheet.png` (listed in `TileTheme.wallSheet`'s tooltip).
+  A sheet of irregular, non-repeating bricks was tried and rejected: the user wants the plain
+  regularity of an 80s/90s game on a 16x16 grid.
+- **Pillars and windows** depend only on the length of a straight wall: a pillar beside each opening,
+  evenly spaced pillars on stretches of 7 or more cells, and a window centered in odd gaps. Equal
+  walls therefore match. Walls one block high get no pillars.
+- **Painted windows**: `TileTheme.wallPaint` materials are two tiles high so their bricks line up on
+  either layer. Paint them in Face mode (`,` and `.` cycle). They must also be in the palette's Face
+  Materials.
+- **Ceiling**: one repeating tile on the underside of every themed block, dimmed with the material's
+  `_Shade`. Unused alternatives: `ceiling_grid`, `ceiling_studs`, `ceiling_beams`.
+- **One-cell-wide passages** get the thin edge on both sides: a line with a few tiny stones. Full edges
+  met in the middle, and a bare line looked empty.
+- **Outside corners**: the tile diagonal to a wall or drop gets a one-pixel join (`AddBorderJoins`), so
+  the border runs all the way around.
+- **Room height** can vary. An optional `[HEIGHT]` section in a text map lowers the ceiling per cell,
+  in blocks; by hand, place blocks on an upper layer. Brick courses follow the block's y, so walls
+  line up across height changes.
+- **Ramps**: exposed sides use `ramp_side`; faces against walls, floors or a parallel ramp are
+  skipped, so ramps can run between walls. Parallel ramps join into one wide ramp. Pillars and
+  windows are left out where a ramp would cut through them.
+- Floor tiles appear mirrored east-west from above: a texture's left side faces **east**. That is why
+  `SideLeft` is in the theme's East slots.
+- Baked colliders use the level object's layer, which must be `Environment` or the player can't jump.
+- Text map import can add a ceiling block. Rooms are 2 blocks (6 m) tall by default.
+- `Assets/Scenes/LevelLook.unity` is the `Starter` layout rebuilt this way, from `Assets/VoxelEditor/LevelLook.txt`
+  plus two platforms and four ramps added in code. Importing the map again removes the platforms.
+
 ## Layers
 
 Full layer list (`ProjectSettings/TagManager.asset`), indices matter below: `0 Default`,

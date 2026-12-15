@@ -6,6 +6,7 @@ Shader "Custom/EnvironmentTile"
     Properties
     {
         [MainTexture] _BaseMap ("Tile (black = background)", 2D) = "white" {}
+        _Shade ("Shade", Range(0, 1)) = 1
         _TileColor ("Fallback Color (no EnvironmentPalette)", Color) = (0.808, 0.776, 0.722, 1)
     }
 
@@ -23,6 +24,7 @@ Shader "Custom/EnvironmentTile"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _TileColor;
+            half _Shade;
         CBUFFER_END
 
         // Set by EnvironmentPalette. w is 0 when no palette is active.
@@ -67,7 +69,7 @@ Shader "Custom/EnvironmentTile"
                 half3 tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
                 half mask = step(0.05, max(tex.r, max(tex.g, tex.b)));
                 half3 color = lerp(_TileColor.rgb, _EnvironmentColor.rgb, _EnvironmentColor.w);
-                return half4(color * mask, 1);
+                return half4(color * mask * _Shade, 1);
             }
             ENDHLSL
         }

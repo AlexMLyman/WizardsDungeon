@@ -135,6 +135,10 @@ solvable:
 
 ## 7. Procedural texturing (autotiling + scatter)
 
+**Done 2026-12-15, differently from the plan below:** tiles are picked at rebuild time from a
+`TileTheme` and are not written into the override store. See "Automatic room tiles" in
+`Assets/Scripts/PROJECT_NOTES.md`.
+
 A **decoration pass over finished voxel data** — so it benefits hand-built levels too, not just
 generated ones. Two separate mechanisms:
 

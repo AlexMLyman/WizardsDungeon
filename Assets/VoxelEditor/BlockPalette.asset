@@ -14,13 +14,40 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::BlockPalette
   blocks:
   - name: Bricks
-    symbol: 
-    top: {fileID: 2100000, guid: 731c1d98fd3f939468a71469ff25a9b8, type: 2}
+    symbol: '#'
+    top: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
     side: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
     bottom: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
+    theme: {fileID: 11400000, guid: d010fe68695b5894d9d9a97121ab9454, type: 2}
+    north: {fileID: 0}
+    east: {fileID: 0}
+    south: {fileID: 0}
+    west: {fileID: 0}
+  - name: Floor
+    symbol: f
+    top: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
+    side: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
+    bottom: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
+    theme: {fileID: 11400000, guid: d010fe68695b5894d9d9a97121ab9454, type: 2}
+    north: {fileID: 0}
+    east: {fileID: 0}
+    south: {fileID: 0}
+    west: {fileID: 0}
+  - name: Ceiling
+    symbol: c
+    top: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
+    side: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
+    bottom: {fileID: 2100000, guid: 54da263c06ade644195ff8fed979bb7b, type: 2}
+    theme: {fileID: 11400000, guid: d010fe68695b5894d9d9a97121ab9454, type: 2}
     north: {fileID: 0}
     east: {fileID: 0}
     south: {fileID: 0}
     west: {fileID: 0}
   faceMaterials:
   - {fileID: 2100000, guid: 0f326099f08feb14880367d856c6ee85, type: 2}
+  - {fileID: 2100000, guid: ecae069dd71237c43af352e5ca6df07c, type: 2}
+  - {fileID: 2100000, guid: 35322d3d04954b94181b236a61052f20, type: 2}
+  - {fileID: 2100000, guid: a99876d9b2047204aae04d6293ab37c0, type: 2}
+  - {fileID: 2100000, guid: 4a62281359bf281439c3c25458af6fdd, type: 2}
+  - {fileID: 2100000, guid: c6ac5198b726a0741ba4a431b2d797fd, type: 2}
+  - {fileID: 2100000, guid: 1141db7a908d0ff44823ea97bfed14a5, type: 2}

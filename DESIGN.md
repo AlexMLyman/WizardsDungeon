@@ -31,8 +31,11 @@ An arcade-style boomer shooter: a short episode of levels beaten in sequence. It
 - Generated in the editor, then hand-tweaked and vetted. Players get fixed, vetted levels.
 - Goals are a mix of reaching the exit, finding keys, clearing rooms, and secrets. Don't get bogged down in key hunting.
 - **Floor:** drawn by code. Edge pieces around the border, plus scattered detail pieces that show where the floor is.
-- **Ceiling (proposed):** rooms at least 6 m tall with a plain black ceiling. The current one is too low to jump under. Nothing decorative goes on it, to avoid clutter.
-- **Torches, candles and similar props:** add life to rooms. No real or simulated lighting; the glow is faked, at most with something like a translucent orange sprite. (Proposed) Also tint nearby tiles orange in the tile shader, so the bricks warm up while black stays black.
+- **Stay on the 16x16 grid.** Repeat simple Kenney tiles with plain, regular spacing, like an 80s or 90s game. Change them only as much as tiling needs.
+- **Tile placement follows rules, not chance.** Borders never break or jump in thickness, stones form whole patches, and pillars and windows are evenly spaced.
+- **Ceiling:** dim stone slabs, so it reads as a ceiling without competing with the walls. Plain black looked unfinished. Kept for now; Alex isn't sold on any of the patterns yet.
+- **Room height:** mix 1-block (3 m) and 2-block (6 m) spaces. Two blocks leave room for a full jump; one block suits passages and low side areas.
+- **Torches, candles and similar props:** add life to rooms. No real or simulated lighting; the glow is faked, at most with something like a translucent orange sprite. (Proposed) Also tint nearby tiles orange in the tile shader, so the bricks warm up while black stays black. Useful art in the 1-bit pack (`colored_packed.png`, column,row from the top left): candles 3,15 and 4,15; candelabra 5,15; arch 4,13; barred gate 12,11; hook 12,13; cobweb 2,15; bones 0,15; graves 0-2,14.
 - **Hazards:** lava pits that deal damage and bounce the player back up, not instant death. Build during level design. Water is decorative for now (proposed).
 - **Height (proposed):** one floor with ledges, ramps and pits. No stacked storeys in the first release.
 
@@ -61,6 +64,7 @@ Chiptune, 8-bit to 64-bit in feel. Medieval, possibly leaning toward early-Doom-
 
 ## Undecided
 
+- **Environment color:** too white makes the background busy, too dark makes it dull. Look at this again later.
 - What happens on death: restart the level, restart the episode, or lose a life.
 - What score is for.
 - How weapons are acquired.

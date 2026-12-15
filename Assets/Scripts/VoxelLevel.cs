@@ -28,16 +28,23 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     public int currentFaceMaterial = 0;
     public int currentLayer = 0;
 
+    [Header("Automatic tiles (from each block's Tile Theme)")]
+    [Tooltip("Change this for a different arrangement of floor edges and patches.")]
+    public int lookSeed = 1;
+
     [Header("Bake")]
     [Tooltip("Merge runs of blocks along X into single box colliders.")]
     public bool mergeColliders = true;
 
     [Header("Import from a 2D text map")]
     public TextAsset importMap;
-    public int importHeight = 3;
+    [Tooltip("Room height in blocks. 2 blocks (6 m) leaves space for a full jump.")]
+    public int importHeight = 2;
     public int importWallBlock = 0;
     [Tooltip("Block index for a floor slab under every cell at y = -1. Set to -1 for no floor.")]
     public int importFloorBlock = -1;
+    [Tooltip("Block index for a ceiling slab above the walls. Set to -1 for no ceiling.")]
+    public int importCeilingBlock = -1;
 
     // ---- serialized stores ----
     [Serializable] private struct Voxel { public Vector3Int pos; public int block; }
@@ -227,15 +234,32 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
             {
                 Vector3Int d = Dirs[fi];
                 if (map.ContainsKey(p + d)) continue;   // neighbour solid -> face hidden
+                if (fi == 2 && RampFills(p + d, out _, out _)) continue; // floor under a ramp
 
                 Material mat;
+                Rect uv = FullTile;
                 if (!overrides.TryGetValue((p, fi), out mat) || mat == null)
-                    mat = FaceMaterial(bt, d);
+                {
+                    mat = null;
+                    if (bt.theme != null && fi == 2) mat = AutoFloor(bt.theme, p);
+                    else if (bt.theme != null && fi == 3) mat = bt.theme.ceiling;
+                    else if (bt.theme != null && bt.theme.wallSheet != null)
+                    {
+                        mat = bt.theme.wallSheet;
+                        uv = AutoWall(bt.theme, p, d);
+                    }
+                    if (mat == null) mat = FaceMaterial(bt, d);
+                }
+                else if (bt.theme != null && bt.theme.wallPaint.Contains(mat))
+                {
+                    uv = new Rect(0f, (p.y & 1) * 0.5f + UvInset, 1f, 0.5f - 2f * UvInset);
+                }
                 if (mat != null)
                 {
                     int rot = rotations.TryGetValue((p, fi), out var rr) ? rr : 0;
-                    AddFace(B(mat), p, d, rot);
+                    AddFace(B(mat), p, d, rot, uv);
                 }
+                if (fi == 2 && bt.theme != null && !overrides.ContainsKey((p, fi))) AddBorderJoins(bt.theme, p, B);
             }
         }
 
@@ -246,6 +270,167 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         }
 
         BuildChildren(parent, batches);
+    }
+
+    private static readonly Rect FullTile = new Rect(0f, 0f, 1f, 1f);
+    private const float UvInset = 0.0002f; // stay off the tiles above and below in a shared texture
+
+    // ---- automatic floor ----
+
+    private Material AutoFloor(TileTheme theme, Vector3Int p)
+    {
+        int mask = FloorEdgeMask(p);
+        if (mask != 0)
+        {
+            bool northSouth = (mask & (TileTheme.N | TileTheme.S)) != 0;
+            // y is folded in so stacked floors don't repeat each other.
+            int line = (northSouth ? p.z : p.x) + p.y * 1000;
+            return theme.FloorEdge(mask, mask, line, northSouth ? p.x : p.z, lookSeed);
+        }
+
+        // A corner patch is drawn by the four tiles around a point, so each tile checks its corners.
+        int corner = 0;
+        if (PatchAt(theme, new Vector3Int(p.x + 1, p.y, p.z + 1))) corner = TileTheme.N | TileTheme.E;
+        else if (PatchAt(theme, new Vector3Int(p.x, p.y, p.z + 1))) corner = TileTheme.N | TileTheme.W;
+        else if (PatchAt(theme, new Vector3Int(p.x + 1, p.y, p.z))) corner = TileTheme.S | TileTheme.E;
+        else if (PatchAt(theme, p)) corner = TileTheme.S | TileTheme.W;
+        if (corner != 0)
+        {
+            int set = (int)(TileTheme.Roll(p, lookSeed, 4) * theme.cornerPatches.Count);
+            return theme.cornerPatches[set].Get(corner);
+        }
+
+        return IsPicked(p, theme.centerPatchDensity, 5, q => IsOpenFloor(q) && !PatchNear(theme, q))
+            ? theme.CenterPatch(TileTheme.Roll(p, lookSeed, 6))
+            : null;
+    }
+
+    // A tile that only touches a wall or drop diagonally has no edge of its own, so the border lines
+    // on either side of it would stop one pixel short of meeting. Draw that pixel just above the
+    // tile, whatever the tile is. It is cut from the matching corner piece, so it needs no new art.
+    private void AddBorderJoins(TileTheme theme, Vector3Int p, Func<Material, MeshBatch> B)
+    {
+        const float px = 1f / 16f, inset = px * 0.1f, lift = 0.003f;
+        int mask = FloorEdgeMask(p);
+        for (int sz = -1; sz <= 1; sz += 2)
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                int ns = sz > 0 ? TileTheme.N : TileTheme.S, ew = sx > 0 ? TileTheme.E : TileTheme.W;
+                if ((mask & (ns | ew)) != 0) continue;
+                if (!HasVisibleEdge(p + new Vector3Int(0, 0, sz), ew) || !HasVisibleEdge(p + new Vector3Int(sx, 0, 0), ns)) continue;
+                Material mat = theme.edgeCorners.Get(ns | ew);
+                if (mat == null) continue;
+
+                // Floor textures run east to west and south to north, as in AddFace.
+                float x0 = sx > 0 ? 1f - px : 0f, z0 = sz > 0 ? 1f - px : 0f;
+                Vector3 Corner(float x, float z)
+                    => new Vector3((p.x + x) * cellSize, (p.y + 1) * cellSize + lift, (p.z + z) * cellSize);
+                var uv = new Rect(1f - px - x0 + inset, z0 + inset, px - 2f * inset, px - 2f * inset);
+                B(mat).AddQuad(Corner(x0 + px, z0), Corner(x0, z0), Corner(x0, z0 + px), Corner(x0 + px, z0 + px),
+                    Vector3.up, 0, uv);
+            }
+    }
+
+    private bool HasVisibleEdge(Vector3Int p, int side)
+        => map.ContainsKey(p) && !map.ContainsKey(p + Vector3Int.up) && !RampFills(p + Vector3Int.up, out _, out _)
+           && (FloorEdgeMask(p) & side) != 0;
+
+    // v is the point at the south-west corner of cell v. All four tiles around it must be open floor.
+    private bool PatchAt(TileTheme theme, Vector3Int v)
+        => theme.cornerPatches.Count > 0 && IsPicked(v, theme.patchDensity, 3, IsOpenPoint);
+
+    private bool IsOpenPoint(Vector3Int v)
+        => IsOpenFloor(v) && IsOpenFloor(v + Vector3Int.left) && IsOpenFloor(v + new Vector3Int(0, 0, -1))
+           && IsOpenFloor(v + new Vector3Int(-1, 0, -1));
+
+    private bool PatchNear(TileTheme theme, Vector3Int p)
+    {
+        for (int x = 0; x <= 1; x++)
+            for (int z = 0; z <= 1; z++)
+                if (PatchAt(theme, new Vector3Int(p.x + x, p.y, p.z + z))) return true;
+        return false;
+    }
+
+    // Picks cells that roll under density, lowest roll first, skipping any that touch a picked one.
+    // The recursion only ever steps to a lower roll, so it ends quickly.
+    private bool IsPicked(Vector3Int c, float density, int salt, Func<Vector3Int, bool> allowed)
+    {
+        float roll = TileTheme.Roll(c, lookSeed, salt);
+        if (roll >= density || !allowed(c)) return false;
+        for (int x = -1; x <= 1; x++)
+            for (int z = -1; z <= 1; z++)
+            {
+                var other = new Vector3Int(c.x + x, c.y, c.z + z);
+                if ((x != 0 || z != 0) && TileTheme.Roll(other, lookSeed, salt) < roll
+                    && IsPicked(other, density, salt, allowed)) return false;
+            }
+        return true;
+    }
+
+    private bool IsOpenFloor(Vector3Int p)
+        => map.ContainsKey(p) && !map.ContainsKey(p + Vector3Int.up) && FloorEdgeMask(p) == 0
+           && !RampFills(p + Vector3Int.up, out _, out _);
+
+    // ---- automatic walls ----
+
+    private Rect AutoWall(TileTheme theme, Vector3Int p, Vector3Int d)
+    {
+        // Same "right" as AddFace uses for the texture.
+        Vector3Int right = Vector3Int.RoundToInt(Vector3.Cross(Vector3.up, d));
+        int row = CountFaces(p, d, Vector3Int.down);
+        int height = row + 1 + CountFaces(p, d, Vector3Int.up);
+
+        var feature = TileTheme.WallFeature.Bricks;
+        // Measured along the bottom of the wall, so every block in a column agrees even where
+        // the room changes height. Skipped for low ledges and for the wall over a doorway.
+        Vector3Int foot = p + Vector3Int.down * row;
+        bool onFloor = map.ContainsKey(foot + Vector3Int.down);
+        bool reachesCeiling = map.ContainsKey(foot + Vector3Int.up * height);
+        bool behindRamp = false; // the ramp would cut a pillar or window in half
+        for (int y = 0; y < height; y++) behindRamp |= RampFills(foot + Vector3Int.up * y + d, out _, out _);
+        if (!behindRamp && (height > 1 || (onFloor && reachesCeiling)))
+        {
+            int before = CountFaces(foot, d, -right), after = CountFaces(foot, d, right);
+            // No block past the end means a doorway or outside corner, not a room corner.
+            bool openStart = !map.ContainsKey(foot - right * (before + 1));
+            bool openEnd = !map.ContainsKey(foot + right * (after + 1));
+            feature = theme.Feature(before, before + 1 + after, openStart, openEnd);
+            if (height == 1 && feature == TileTheme.WallFeature.Pillar) feature = TileTheme.WallFeature.Bricks;
+        }
+
+        const float h = 1f / TileTheme.SheetRows;
+        return new Rect(0f, theme.WallTile(feature, p.y, row, height) * h + UvInset, 1f, h - 2f * UvInset);
+    }
+
+    // How many more exposed wall faces continue from p in one direction. Floor and ceiling slabs
+    // are other block types, so they end the wall.
+    private int CountFaces(Vector3Int p, Vector3Int d, Vector3Int step)
+    {
+        int block = map[p], n = 0;
+        for (Vector3Int q = p + step; map.TryGetValue(q, out var b) && b == block && !map.ContainsKey(q + d); q += step) n++;
+        return n;
+    }
+
+    // Which sides of the floor on top of block p end at a wall or a drop.
+    private int FloorEdgeMask(Vector3Int p)
+    {
+        int mask = 0;
+        if (IsFloorEdge(p, new Vector3Int(0, 0, 1))) mask |= TileTheme.N;
+        if (IsFloorEdge(p, new Vector3Int(1, 0, 0))) mask |= TileTheme.E;
+        if (IsFloorEdge(p, new Vector3Int(0, 0, -1))) mask |= TileTheme.S;
+        if (IsFloorEdge(p, new Vector3Int(-1, 0, 0))) mask |= TileTheme.W;
+        return mask;
+    }
+
+    private bool IsFloorEdge(Vector3Int p, Vector3Int d)
+    {
+        Vector3Int beside = p + d, above = beside + Vector3Int.up;
+        if (map.ContainsKey(above)) return true; // wall
+        // Side or back of a ramp standing on this floor. Its low end is where you walk on.
+        if (RampFills(above, out var anchor, out var climb)) return !(anchor == above && climb == d);
+        // A ramp climbing straight up to this block joins the floor, so it isn't a drop.
+        if (map.ContainsKey(beside)) return false;
+        return !(RampFills(beside, out anchor, out climb) && anchor != beside && climb == -d);
     }
 
     private static Material FaceMaterial(BlockPalette.BlockType bt, Vector3Int d)
@@ -261,7 +446,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     public Vector3 CellToLocalCenter(Vector3Int p)
         => new Vector3(p.x + 0.5f, p.y + 0.5f, p.z + 0.5f) * cellSize;
 
-    private void AddFace(MeshBatch b, Vector3Int p, Vector3Int d, int rot)
+    private void AddFace(MeshBatch b, Vector3Int p, Vector3Int d, int rot, Rect uv)
     {
         Vector3 n = ((Vector3)d).normalized;
         Vector3 center = CellToLocalCenter(p) + n * (cellSize * 0.5f);
@@ -274,7 +459,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
             center + right * h - up * h,
             center + right * h + up * h,
             center - right * h + up * h,
-            n, rot);
+            n, rot, uv);
     }
 
     private void GetRampCorners(Vector3Int a, int dir, out Vector3 l0, out Vector3 l1,
@@ -295,24 +480,79 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     private void AddRampFaces(Vector3Int a, int dir, BlockPalette.BlockType bt, System.Func<Material, MeshBatch> B)
     {
         GetRampCorners(a, dir, out var l0, out var l1, out var b0, out var b1, out var t0, out var t1);
-        Material slope = bt.Top;
-        Material side = bt.Side(BlockPalette.Facing.North);
-        Vector3 fwd = ((Vector3)RampDirs[((dir % 4) + 4) % 4]).normalized;
-        Vector3 sideN = new Vector3(-fwd.z, 0f, fwd.x).normalized;
+        Vector3Int climb = RampDirs[((dir % 4) + 4) % 4];
+        Vector3Int side = new Vector3Int(-climb.z, 0, climb.x); // from edge 0 towards edge 1
+        Vector3Int high = a + climb;
+        Vector3 halfRun = (Vector3)climb * cellSize;
+        TileTheme theme = bt.theme;
 
+        // Walking surface, one tile per cell of run. Rails go only where the ramp has a real edge.
+        Material slope = theme != null && theme.ramp != null ? theme.ramp : bt.Top;
         if (slope != null)
         {
             Vector3 n = Vector3.Cross(l1 - l0, t0 - l0).normalized;
             if (n.y < 0f) n = -n;
-            B(slope).AddQuad(l0, l1, t1, t0, n, 0);   // walkable slope
+            Vector3 m0 = (l0 + t0) * 0.5f, m1 = (l1 + t1) * 0.5f;
+            Rect uv = FullTile;
+            if (slope != bt.Top)
+            {
+                int rails = (HasTwin(a, dir, -side) ? 0 : 1) + (HasTwin(a, dir, side) ? 0 : 2);
+                uv = new Rect(rails * 0.25f + UvInset, 0f, 0.25f - 2f * UvInset, 1f);
+            }
+            B(slope).AddQuad(l0, l1, m1, m0, n, 0, uv);
+            B(slope).AddQuad(m0, m1, t1, t0, n, 0, uv);
         }
-        if (side != null)
+
+        // Everything below is skipped where a wall, floor or second ramp already covers it.
+        Material sideMat = theme != null && theme.rampSide != null ? theme.rampSide : bt.Side(BlockPalette.Facing.North);
+        if (sideMat == null) return;
+        float v = theme != null && theme.rampSide != null ? (a.y & 1) * 0.5f : 0f;
+        float vh = theme != null && theme.rampSide != null ? 0.5f : 1f;
+        Rect lowHalf = new Rect(0f, v + UvInset, 0.5f, vh - 2f * UvInset);
+        Rect highHalf = new Rect(0.5f, v + UvInset, 0.5f, vh - 2f * UvInset);
+
+        for (int e = 0; e < 2; e++)
         {
-            B(side).AddQuad(l1, l0, b0, b1, Vector3.down, 0); // bottom
-            B(side).AddQuad(b0, b1, t1, t0, fwd, 0);          // high back
-            B(side).AddTri(l0, b0, t0, -sideN);               // side A
-            B(side).AddTri(l1, t1, b1, sideN);                // side B
+            Vector3Int outward = e == 0 ? -side : side;
+            if (HasTwin(a, dir, outward)) continue;
+            Vector3 low = e == 0 ? l0 : l1, far = e == 0 ? b0 : b1, top = e == 0 ? t0 : t1;
+            Vector3 midBottom = low + halfRun, midTop = (low + top) * 0.5f;
+            if (!map.ContainsKey(a + outward))
+                B(sideMat).AddRampSide(low, midBottom, midTop, low, outward, lowHalf, 0f, 0.5f);
+            if (!map.ContainsKey(high + outward))
+                B(sideMat).AddRampSide(midBottom, far, top, midTop, outward, highHalf, 0.5f, 1f);
         }
+
+        bool sheet = theme != null && theme.wallSheet != null;
+        Material plain = sheet ? theme.wallSheet : bt.Side(BlockPalette.Facing.North);
+        Rect plainUv = sheet ? new Rect(0f, (a.y & 1) / (float)TileTheme.SheetRows + UvInset, 1f, 1f / TileTheme.SheetRows - 2f * UvInset) : FullTile;
+        if (plain != null && !map.ContainsKey(high + climb))
+            B(plain).AddQuad(b0, b1, t1, t0, climb, 0, plainUv);
+        Material under = theme != null && theme.ceiling != null ? theme.ceiling : bt.Bottom;
+        if (under != null && !map.ContainsKey(a + Vector3Int.down))
+            B(under).AddQuad(l1, l0, l0 + halfRun, l1 + halfRun, Vector3.down, 0, FullTile);
+        if (under != null && !map.ContainsKey(high + Vector3Int.down))
+            B(under).AddQuad(l1 + halfRun, l0 + halfRun, b0, b1, Vector3.down, 0, FullTile);
+    }
+
+    // A ramp right beside this one, going the same way, so the two make one wider ramp.
+    private bool HasTwin(Vector3Int a, int dir, Vector3Int sideways)
+        => ramps.TryGetValue(a + sideways, out var r) && ((r.dir - dir) & 3) == 0;
+
+    // Is this cell one of the two a ramp fills? climb is the way that ramp goes up.
+    private bool RampFills(Vector3Int cell, out Vector3Int anchor, out Vector3Int climb)
+    {
+        anchor = cell;
+        if (ramps.TryGetValue(cell, out var r)) { climb = RampDirs[r.dir & 3]; return true; }
+        foreach (var d in RampDirs)
+            if (ramps.TryGetValue(cell - d, out r) && RampDirs[r.dir & 3] == d)
+            {
+                anchor = cell - d;
+                climb = d;
+                return true;
+            }
+        climb = default;
+        return false;
     }
 
     // =====================================================================
@@ -350,6 +590,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         foreach (var kv in ramps)
         {
             var go = new GameObject($"Ramp_{kv.Key.x}_{kv.Key.y}_{kv.Key.z}");
+            go.layer = gameObject.layer;
             go.transform.SetParent(col, false);
             var mc = go.AddComponent<MeshCollider>();
             mc.sharedMesh = BuildRampMesh(kv.Key, kv.Value.dir);
@@ -379,6 +620,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     private void MakeBox(Transform parent, Vector3Int p, int lenX)
     {
         var go = new GameObject($"Box_{p.x}_{p.y}_{p.z}");
+        go.layer = gameObject.layer; // ground checks and line of sight look for Environment
         go.transform.SetParent(parent, false);
         go.transform.localPosition = new Vector3(
             (p.x + lenX * 0.5f) * cellSize,
@@ -410,13 +652,19 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         if (importMap == null) { Debug.LogError("VoxelLevel: no import map assigned.", this); return; }
 
         var rows = new List<string>();
-        bool inWalls = true;
+        var heights = new List<string>();
+        var section = rows;
         foreach (var raw in importMap.text.Replace("\r\n", "\n").Replace("\r", "\n").Split('\n'))
         {
             string t = raw.Trim();
             if (t.Length == 0 || t.StartsWith("//") || t.StartsWith(";")) continue;
-            if (t.StartsWith("[") && t.EndsWith("]")) { inWalls = t.ToUpperInvariant().Contains("WALLS"); continue; }
-            if (inWalls) rows.Add(raw);
+            if (t.StartsWith("[") && t.EndsWith("]")) 
+            {
+                string name = t.ToUpperInvariant();
+                section = name.Contains("WALLS") ? rows : name.Contains("HEIGHT") ? heights : null;
+                continue;
+            }
+            section?.Add(raw);
         }
 
         int H = rows.Count;
@@ -432,10 +680,17 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
                 char ch = c < row.Length ? row[c] : '.';
                 int z = H - 1 - r;
                 if (importFloorBlock >= 0) SetBlock(new Vector3Int(c, -1, z), importFloorBlock);
-                if (ch == '.' || ch == ' ') continue;
+                if (importCeilingBlock >= 0) SetBlock(new Vector3Int(c, importHeight, z), importCeilingBlock);
+                int open = 0; // empty blocks above the floor
+                if (ch == '.' || ch == ' ')
+                {
+                    open = importHeight;
+                    if (r < heights.Count && c < heights[r].Length && char.IsDigit(heights[r][c]))
+                        open = Mathf.Clamp(heights[r][c] - '0', 1, importHeight);
+                }
                 int blk = palette != null ? palette.IndexOfSymbol(ch) : -1;
                 if (blk < 0) blk = importWallBlock;
-                for (int y = 0; y < importHeight; y++) SetBlock(new Vector3Int(c, y, z), blk);
+                for (int y = open; y < importHeight; y++) SetBlock(new Vector3Int(c, y, z), blk);
             }
         }
         RebuildSurface();
@@ -489,23 +744,28 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         private static readonly Vector2[] BaseUv =
             { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
 
-        public void AddQuad(Vector3 bl, Vector3 br, Vector3 tr, Vector3 tl, Vector3 n, int rot)
+        public void AddQuad(Vector3 bl, Vector3 br, Vector3 tr, Vector3 tl, Vector3 n, int rot, Rect uv)
         {
             int i = verts.Count;
             verts.Add(bl); verts.Add(br); verts.Add(tr); verts.Add(tl);
             norms.Add(n); norms.Add(n); norms.Add(n); norms.Add(n);
-            for (int k = 0; k < 4; k++) uvs.Add(BaseUv[(k + rot) & 3]); // rotate texture by rot*90 degrees
+            for (int k = 0; k < 4; k++) uvs.Add(InRect(uv, BaseUv[(k + rot) & 3])); // rotate texture by rot*90 degrees
             tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
             tris.Add(i); tris.Add(i + 2); tris.Add(i + 3);
         }
 
-        public void AddTri(Vector3 a, Vector3 b, Vector3 c, Vector3 n)
+        private static Vector2 InRect(Rect r, Vector2 t) => new Vector2(r.x + t.x * r.width, r.y + t.y * r.height);
+
+        // Part of a ramp's side. d == a makes a triangle. h0 and h1 are the slope's height at each end.
+        public void AddRampSide(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 n, Rect uv, float h0, float h1)
         {
             int i = verts.Count;
-            verts.Add(a); verts.Add(b); verts.Add(c);
-            norms.Add(n); norms.Add(n); norms.Add(n);
-            uvs.Add(new Vector2(0, 0)); uvs.Add(new Vector2(1, 0)); uvs.Add(new Vector2(0, 1));
+            verts.Add(a); verts.Add(b); verts.Add(c); verts.Add(d);
+            for (int k = 0; k < 4; k++) norms.Add(n);
+            uvs.Add(InRect(uv, new Vector2(0f, 0f))); uvs.Add(InRect(uv, new Vector2(1f, 0f)));
+            uvs.Add(InRect(uv, new Vector2(1f, h1))); uvs.Add(InRect(uv, new Vector2(0f, h0)));
             tris.Add(i); tris.Add(i + 1); tris.Add(i + 2);
+            if (h0 > 0f) { tris.Add(i); tris.Add(i + 2); tris.Add(i + 3); }
         }
 
         public Mesh ToMesh(string label)

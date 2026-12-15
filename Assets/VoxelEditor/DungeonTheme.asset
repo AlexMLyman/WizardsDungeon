@@ -1,0 +1,84 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 29258a2a66d1d9d4d93fc5559f979abf, type: 3}
+  m_Name: DungeonTheme
+  m_EditorClassIdentifier: Assembly-CSharp::TileTheme
+  thinEdges:
+    north: {fileID: 2100000, guid: 8c9b6324c637ec346a24b622957882fb, type: 2}
+    east: {fileID: 2100000, guid: eaa01dbed419adc48917d5c7cfa07cb4, type: 2}
+    south: {fileID: 2100000, guid: adc7dd19a4ed5da418f219906f4b4529, type: 2}
+    west: {fileID: 2100000, guid: 89abadc207915384eb00d9fc13ea9394, type: 2}
+  mediumEdges:
+    north: {fileID: 2100000, guid: 8344f36a2db365b4db0e193b60a88d78, type: 2}
+    east: {fileID: 2100000, guid: 4249481d4f52fb444b6f6dd4336db52b, type: 2}
+    south: {fileID: 2100000, guid: b7778488d3d4fcc46aab74067b8ec87d, type: 2}
+    west: {fileID: 2100000, guid: da5faaf07871cb44d83722c5ae95daf8, type: 2}
+  thickEdges:
+    north: {fileID: 2100000, guid: 9a23f4a61174ddd40a20286b6614851a, type: 2}
+    east: {fileID: 2100000, guid: f67bf95b52fe6fb47a63905e2436b811, type: 2}
+    south: {fileID: 2100000, guid: 958969691be46dc4d96138b5d86132fa, type: 2}
+    west: {fileID: 2100000, guid: 09a4dc4ff16203342938523756ef4e7d, type: 2}
+  edgeCorners:
+    northEast: {fileID: 2100000, guid: 030fbc4ac39d2d84c9e9e0e9a1929ed4, type: 2}
+    northWest: {fileID: 2100000, guid: 89ff87a45c16f674f8eb1e45e0b64e00, type: 2}
+    southEast: {fileID: 2100000, guid: 2bde599bdacf5304ca21c8d37f00e736, type: 2}
+    southWest: {fileID: 2100000, guid: 046557f0cc7f49e4a9a9139438d50317, type: 2}
+  thinAmount: 0.25
+  thickAmount: 0.25
+  corridorNorthSouth: {fileID: 2100000, guid: 0b9aeb394e0eb294ebd0e212c1afdfb0, type: 2}
+  corridorEastWest: {fileID: 2100000, guid: d750266d822d0da4ba1a1dffd9d7b80f, type: 2}
+  openNorth: {fileID: 2100000, guid: cded9e1deae06fb4ab8f40d7b6dbe20b, type: 2}
+  openEast: {fileID: 2100000, guid: 49d655f006331044089dff130c2322a0, type: 2}
+  openSouth: {fileID: 2100000, guid: 530cdbfb28dcb854c98d7b69ee70f354, type: 2}
+  openWest: {fileID: 2100000, guid: 42ed8eb29978dde429422b160a9764d3, type: 2}
+  allSides: {fileID: 2100000, guid: 731c1d98fd3f939468a71469ff25a9b8, type: 2}
+  ramp: {fileID: 2100000, guid: b0dacefbef0657240b0f55324d31a49c, type: 2}
+  rampSide: {fileID: 2100000, guid: 636d07a43b111fb4bb378dd580433bac, type: 2}
+  patchDensity: 0.25
+  cornerPatches:
+  - northEast: {fileID: 2100000, guid: 1484e221d0dcfdd4688c76b0919712b4, type: 2}
+    northWest: {fileID: 2100000, guid: 71af0e0f704ddaf44a20458938f90693, type: 2}
+    southEast: {fileID: 2100000, guid: be856941a9506814c857290967ce0f76, type: 2}
+    southWest: {fileID: 2100000, guid: 6b9bc86b5c655124f99da40222272eff, type: 2}
+  - northEast: {fileID: 2100000, guid: f812d9df4a71d154db327dc06381fb83, type: 2}
+    northWest: {fileID: 2100000, guid: 833a5e8c303265a4888c9f9abdf6af36, type: 2}
+    southEast: {fileID: 2100000, guid: a27e9f989d49e634e99445ef807b17d2, type: 2}
+    southWest: {fileID: 2100000, guid: 869376ea5a94c1148b0066f7a2f3b03e, type: 2}
+  - northEast: {fileID: 2100000, guid: d70d605588f9d5a4ea1e10da03d6ae66, type: 2}
+    northWest: {fileID: 2100000, guid: 90591d54c908ad44690a8fd21d8ed36f, type: 2}
+    southEast: {fileID: 2100000, guid: 316d0be3270aa954b89bdd06746738d6, type: 2}
+    southWest: {fileID: 2100000, guid: 79d2ba71f05352947840d3674a9855ad, type: 2}
+  centerPatchDensity: 0.12
+  centerPatches:
+  - material: {fileID: 2100000, guid: e5be65808eaadb44484a2ca1afd21253, type: 2}
+    weight: 2
+  - material: {fileID: 2100000, guid: efda640a434dc4b49a110a44ba6d4840, type: 2}
+    weight: 2
+  - material: {fileID: 2100000, guid: 1c6cb536fc46c174c9720ccd6b6eba39, type: 2}
+    weight: 0.5
+  - material: {fileID: 2100000, guid: 7d19403cf66690245bfbb37f385aaea9, type: 2}
+    weight: 2
+  - material: {fileID: 2100000, guid: 0aeeb2104d7af8c49ba4f577a87c77b8, type: 2}
+    weight: 1
+  - material: {fileID: 2100000, guid: aac1f7afd9d1faa49b363a750af1b948, type: 2}
+    weight: 1
+  wallSheet: {fileID: 2100000, guid: 8cee978230fe0b349b5be6047177e2c6, type: 2}
+  pillars: 1
+  windows: 1
+  wallPaint:
+  - {fileID: 2100000, guid: ecae069dd71237c43af352e5ca6df07c, type: 2}
+  - {fileID: 2100000, guid: 35322d3d04954b94181b236a61052f20, type: 2}
+  - {fileID: 2100000, guid: a99876d9b2047204aae04d6293ab37c0, type: 2}
+  - {fileID: 2100000, guid: 4a62281359bf281439c3c25458af6fdd, type: 2}
+  - {fileID: 2100000, guid: c6ac5198b726a0741ba4a431b2d797fd, type: 2}
+  - {fileID: 2100000, guid: 1141db7a908d0ff44823ea97bfed14a5, type: 2}
+  ceiling: {fileID: 2100000, guid: e27a63ea2ad22c44d9a0c16a69583ded, type: 2}

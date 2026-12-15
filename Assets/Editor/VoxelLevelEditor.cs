@@ -87,6 +87,13 @@ public class VoxelLevelEditor : Editor
         using (new EditorGUILayout.HorizontalScope())
         {
             if (GUILayout.Button("Rebuild Surface")) { lb.RebuildSurface(); MarkDirty(lb); }
+            if (GUILayout.Button("Shuffle Look"))
+            {
+                Undo.RecordObject(lb, "Shuffle Look");
+                lb.lookSeed = Random.Range(1, 100000);
+                lb.RebuildSurface();
+                MarkDirty(lb);
+            }
             if (GUILayout.Button("Clear Blocks"))
             {
                 if (EditorUtility.DisplayDialog("Clear all blocks?",
@@ -110,7 +117,9 @@ public class VoxelLevelEditor : Editor
         }
         EditorGUILayout.HelpBox(
             "Fills this level from the [WALLS] section of the Import Map: each wall cell becomes a " +
-            "column Import Height tall, a starting point you then build upward from.",
+            "column Import Height tall, a starting point you then build upward from.\n" +
+            "An optional [HEIGHT] section lowers the ceiling: a digit is that cell's height in blocks, " +
+            "and '.' uses Import Height.",
             MessageType.None);
     }
 
@@ -127,6 +136,8 @@ public class VoxelLevelEditor : Editor
     {
         var go = new GameObject("Voxel Level");
         go.AddComponent<VoxelLevel>();
+        int environment = LayerMask.NameToLayer("Environment");
+        if (environment >= 0) go.layer = environment;
         GameObjectUtility.SetParentAndAlign(go, cmd.context as GameObject);
         Undo.RegisterCreatedObjectUndo(go, "Create Voxel Level");
         Selection.activeGameObject = go;
