@@ -20,14 +20,18 @@ public class EnemySquashHop : MonoBehaviour
     [SerializeField] private float walkSquashAmount = 0.08f;
     [Tooltip("How much the sprite stretches vertically (and narrows) at the top of each hop. Only used if Squash Stretch While Walking is enabled.")]
     [SerializeField] private float walkStretchAmount = 0.08f;
+    [Tooltip("Squashes towards its feet instead of its middle. For anything that squashes a lot while standing on the floor.")]
+    [SerializeField] private bool keepFeetDown = false;
 
     [Header("Attack")]
-    [Tooltip("How far the sprite squashes down, feet planted, while EnemyBrain winds up.")]
-    [SerializeField, Range(0f, 0.6f)] private float windupSquash = 0.22f;
+    [Tooltip("How far the sprite squashes down, feet planted, while EnemyBrain winds up. Below 0 it stretches up.")]
+    [SerializeField, Range(-0.6f, 0.6f)] private float windupSquash = 0.22f;
+    [Tooltip("How far it squashes while it ducks first, if EnemyBrain has it ducking.")]
+    [SerializeField, Range(0f, 0.6f)] private float duckSquash = 0.38f;
     [Tooltip("Side-to-side shake late in the windup, in meters.")]
     [SerializeField] private float windupShake = 0.05f;
-    [Tooltip("How far it springs up when it fires, and how long that takes to settle.")]
-    [SerializeField, Range(0f, 0.6f)] private float fireStretch = 0.28f;
+    [Tooltip("How far it springs up when it fires, and how long that takes to settle. Below 0 it slams down.")]
+    [SerializeField, Range(-0.6f, 0.6f)] private float fireStretch = 0.28f;
     [SerializeField] private float fireStretchTime = 0.25f;
 
     [Header("Transition")]
@@ -35,28 +39,64 @@ public class EnemySquashHop : MonoBehaviour
     [SerializeField] private float transitionSpeed = 10f;
 
     private EnemyBrain _brain;
+    private EnemyLook _look;
+    private Billboard _billboard;
     private Vector3 _baseScale;
     private Vector3 _basePosition;
     private float _idleTimer;
+    private float _ducked, _duckedAt = float.NegativeInfinity;
+
+    private const float JoltTime = 0.16f, JoltSize = 0.14f; // meters
+    private float _joltedAt = float.NegativeInfinity;
+
+    /// <summary>A quick hard shudder, for a hit that doesn't stop it.</summary>
+    public void Jolt() => _joltedAt = Time.time;
 
     // The rest pose is read once. Reading it again on every enable would keep a half-squashed pose
     // for good if a hit interrupted the windup.
     private void Awake()
     {
         _brain = GetComponentInParent<EnemyBrain>();
+        _look = GetComponentInParent<EnemyLook>();
+        _billboard = GetComponent<Billboard>();
         _baseScale = transform.localScale;
         _basePosition = transform.localPosition;
     }
 
-    private void OnEnable() => _idleTimer = 0f;
+    private void OnEnable() => _idleTimer = Random.value * Mathf.PI * 2f; // so a group doesn't breathe together
 
     private void OnDisable()
     {
+        _ducked = 0f;
         transform.localScale = _baseScale;
         transform.localPosition = _basePosition;
     }
 
     private void Update()
+    {
+        Pose();
+        float jolt = 1f - (Time.time - _joltedAt) / JoltTime;
+        if (jolt > 0f) transform.localPosition += transform.localRotation * Vector3.right * ((int)(Time.time * 30f) % 2 == 0 ? JoltSize : -JoltSize) * jolt / transform.parent.lossyScale.x;
+        if (_brain == null || _brain.Air <= 0f) return;
+        // A leap is on top of everything else, and comes down exactly when the brain says so.
+        transform.localPosition = new Vector3(transform.localPosition.x, (_look != null && _look.LeansFromFeet ? transform.localPosition.y : _basePosition.y) + _brain.Air / transform.parent.lossyScale.y, transform.localPosition.z);
+    }
+
+    // Billboard turns it around its pivot, which is well above its feet. This moves it so that it leans from its feet
+    // instead, and up if any of it would go into the floor. Late, so that it's the same lean Billboard is about to use.
+    private void LateUpdate()
+    {
+        if (_look == null || !_look.LeansFromFeet || _billboard == null) return;
+        float lean = _billboard.Lean, angle = lean * Mathf.Deg2Rad, high = transform.localScale.y * 0.5f;
+        if (lean == 0f) return;
+        Vector3 right = Quaternion.Euler(0f, transform.localEulerAngles.y, 0f) * Vector3.right;
+        transform.localPosition += right * (-high * Mathf.Sin(angle)) + Vector3.up * (high * (Mathf.Cos(angle) - 1f) + _look.Dip(lean, transform.localScale));
+    }
+
+    // How far a squash around its middle would lift its feet.
+    private Vector3 Feet(float scaleY) => keepFeetDown ? Vector3.up * (_baseScale.y * (scaleY - 1f) * 0.5f) : Vector3.zero;
+
+    private void Pose()
     {
         // The .enabled check matters once the brain can be disabled while IsMoving was still
         // true (e.g. Windup stopping mid-stride, or Enemy.Die()/KnockbackRoutine()) - without
@@ -85,6 +125,7 @@ public class EnemySquashHop : MonoBehaviour
                 float scaleY = Mathf.Lerp(1f - walkSquashAmount, 1f + walkStretchAmount, hopPhase);
                 float scaleXZ = Mathf.Lerp(1f + walkSquashAmount, 1f - walkStretchAmount, hopPhase);
                 transform.localScale = new Vector3(_baseScale.x * scaleXZ, _baseScale.y * scaleY, _baseScale.z * scaleXZ);
+                transform.localPosition += Feet(scaleY);
             }
             else
             {
@@ -93,7 +134,8 @@ public class EnemySquashHop : MonoBehaviour
         }
         else
         {
-            _idleTimer += Time.deltaTime * squashStretchSpeed;
+            bool panting = _brain != null && _brain.IsRecovering;
+            _idleTimer += Time.deltaTime * squashStretchSpeed * (panting ? 4f : 1f);
 
             // Smooth 0..1..0, no kink - a gentle breathing pulse, not a bounce.
             float phase = (Mathf.Sin(_idleTimer) + 1f) * 0.5f;
@@ -101,7 +143,8 @@ public class EnemySquashHop : MonoBehaviour
             float scaleXZ = Mathf.Lerp(1f + squashAmount, 1f - stretchAmount, phase);
             transform.localScale = new Vector3(_baseScale.x * scaleXZ, _baseScale.y * scaleY, _baseScale.z * scaleXZ);
 
-            transform.localPosition = Vector3.Lerp(transform.localPosition, _basePosition, Time.deltaTime * transitionSpeed);
+            transform.localPosition = keepFeetDown ? _basePosition + Feet(scaleY)
+                : Vector3.Lerp(transform.localPosition, _basePosition, Time.deltaTime * transitionSpeed);
         }
     }
 
@@ -113,16 +156,32 @@ public class EnemySquashHop : MonoBehaviour
 
         float windup = _brain.WindupProgress;
         float fired = _brain.TimeSinceFired / fireStretchTime;
-        if (windup <= 0f && fired >= 1f) return false;
+        if (windup <= 0f && fired >= 1f && !_brain.IsRaised) return false;
 
         float stretch, shake = 0f;
-        if (windup > 0f)
+        if (_brain.IsRaised) stretch = -windupSquash;
+        else if (windup > 0f)
         {
-            stretch = -windupSquash * Mathf.Sqrt(windup);
-            if (windup > 0.5f) shake = (int)(Time.time * 30f) % 2 == 0 ? windupShake : -windupShake;
+            float rear = _brain.RearProgress;
+            if (_brain.IsDucking)
+            {
+                _duckedAt = Time.time;
+                _ducked = Mathf.MoveTowards(_ducked, -duckSquash, Time.deltaTime * duckSquash / 0.08f);
+                stretch = _ducked;
+            }
+            else
+            {
+                stretch = -windupSquash * Mathf.Sqrt(rear);
+                // Springs up out of the duck, a little too far, then settles.
+                float up = (Time.time - _duckedAt) / 0.16f;
+                if (up < 1f) stretch = Mathf.LerpUnclamped(_ducked, -windupSquash, 1f + 1.9f * Mathf.Pow(up - 1f, 3f) + 0.9f * Mathf.Pow(up - 1f, 2f));
+                else if (_ducked < 0f) stretch = -windupSquash;
+            }
+            if (rear > 0.5f) shake = (int)(Time.time * 30f) % 2 == 0 ? windupShake : -windupShake;
         }
         else
         {
+            _ducked = 0f;
             stretch = fireStretch * (1f - fired) * Mathf.Cos(fired * Mathf.PI * 1.5f);
         }
 

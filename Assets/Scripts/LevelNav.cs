@@ -241,6 +241,36 @@ public class LevelNav : MonoBehaviour
         return transform.TransformPoint(local).y;
     }
 
+    public const int GroundAcross = 9, GroundLayers = 4;
+
+    /// <summary>
+    /// Writes the floor of every cell around a position into a small texture, for effects that follow the ground:
+    /// GroundAcross cells each way, with GroundLayers layers of them stacked up the texture. Red is the height above
+    /// the bottom of the cell in its middle, green and blue how much that rises per meter along x and z, and alpha
+    /// is 0 in cells without a floor. Returns the corner it starts from in the world, with the cell size in w.
+    /// </summary>
+    public Vector4 WriteGround(Vector3 position, Texture2D texture)
+    {
+        float s = _level.cellSize;
+        Vector3Int first = CellAt(position) - new Vector3Int(GroundAcross / 2, 1, GroundAcross / 2);
+        for (int y = 0; y < GroundLayers; y++)
+            for (int z = 0; z < GroundAcross; z++)
+                for (int x = 0; x < GroundAcross; x++)
+                {
+                    Vector3Int cell = first + new Vector3Int(x, y, z);
+                    Color ground = Color.clear;
+                    if (_floor.Contains(cell) || _lava.Contains(cell) || _ramps.ContainsKey(cell))
+                    {
+                        ground = new Color(HeightIn(cell, (cell.x + 0.5f) * s, (cell.z + 0.5f) * s) - cell.y * s, 0f, 0f, 1f);
+                        if (_ramps.TryGetValue(cell, out var ramp)) { ground.g = ramp.climb.x * 0.5f; ground.b = ramp.climb.z * 0.5f; }
+                    }
+                    texture.SetPixel(x, y * GroundAcross + z, ground);
+                }
+        texture.Apply(false);
+        Vector3 corner = transform.TransformPoint((Vector3)first * s);
+        return new Vector4(corner.x, corner.y, corner.z, s);
+    }
+
     private bool Fits(Vector3 p, float height, float r)
         => TryGround(p.x + r, p.z + r, height, out _) && TryGround(p.x + r, p.z - r, height, out _)
            && TryGround(p.x - r, p.z + r, height, out _) && TryGround(p.x - r, p.z - r, height, out _);

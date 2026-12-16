@@ -2,7 +2,8 @@ using System.Collections;
 using UnityEngine;
 
 /// <summary>
-/// A door or gate filling one doorway: something solid that slides out of the way. LevelNav
+/// A door or gate filling one doorway: something solid that slides out of the way, or a wall of magic that
+/// breaks up. LevelNav
 /// treats the doorway as a wall while it's shut. What opens it is up to another script: KeyDoor, or the
 /// LockedRoom it belongs to.
 /// </summary>
@@ -15,6 +16,19 @@ public class Door : MonoBehaviour
     [SerializeField, Min(0.01f)] private float openTime = 0.5f;
     [SerializeField, Min(0.01f)] private float shutTime = 0.12f;
     [SerializeField] private bool startsOpen;
+
+    [Header("Magic barrier (optional)")]
+    [Tooltip("On: shows the barrier, which breaks up instead of moving. Off: shows the bars, which slide.")]
+    [SerializeField] private bool magic;
+    [SerializeField] private Renderer bars;
+    [Tooltip("Uses the MagicBarrier shader.")]
+    [SerializeField] private Renderer barrier;
+    [Tooltip("Goes out with the barrier.")]
+    [SerializeField] private GameObject barrierGlow;
+
+    private static readonly int LeftId = Shader.PropertyToID("_Left");
+    private MaterialPropertyBlock _block;
+    private bool IsMagic => magic && barrier != null;
 
     public bool IsShut { get; private set; }
 
@@ -30,6 +44,12 @@ public class Door : MonoBehaviour
         _doorway = transform.position;
         _open = startsOpen ? 1f : 0f;
         Pose(_open);
+    }
+
+    private void OnValidate()
+    {
+        if (bars != null) bars.enabled = !IsMagic;
+        if (barrier != null) barrier.enabled = IsMagic;
     }
 
     /// <summary>For gates placed by code, before play or straight after being created.</summary>
@@ -71,11 +91,12 @@ public class Door : MonoBehaviour
         {
             float k = t / time;
             // Drops shut faster and faster; opening starts quickly and eases off.
-            Pose(Mathf.Lerp(start, target, target > 0.5f ? 1f - (1f - k) * (1f - k) : k * k));
+            float eased = target < 0.5f ? k * k : IsMagic ? k : 1f - (1f - k) * (1f - k);
+            Pose(Mathf.Lerp(start, target, eased));
             yield return null;
         }
         Pose(target);
-        if (target > 0.5f) yield break;
+        if (target > 0.5f || IsMagic) yield break;
 
         // Lands with a bounce.
         for (float t = 0f; t < 0.2f; t += Time.deltaTime)
@@ -107,6 +128,15 @@ public class Door : MonoBehaviour
     private void Pose(float open)
     {
         _open = open;
+        if (IsMagic)
+        {
+            barrier.enabled = open < 1f;
+            if (barrierGlow != null) barrierGlow.SetActive(open < 0.6f);
+            _block ??= new MaterialPropertyBlock();
+            _block.SetFloat(LeftId, 1f - open);
+            barrier.SetPropertyBlock(_block);
+            return;
+        }
         leaf.localPosition = _shutPosition + openOffset * open;
     }
 }

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // A real, dodgeable enemy projectile - deliberately NOT the player's Weapon/Projectile model
@@ -14,6 +15,11 @@ public class EnemyProjectile : MonoBehaviour
     [Tooltip("Sweep radius for the per-frame SphereCast - roughly the sprite's visual size.")]
     [SerializeField] private float radius = 0.15f;
     [SerializeField] private GameObject hitEffect;
+
+    /// <summary>Every shot in the air.</summary>
+    public static readonly List<EnemyProjectile> Flying = new List<EnemyProjectile>();
+    private void OnEnable() => Flying.Add(this);
+    private void OnDisable() => Flying.Remove(this);
 
     private Vector3 _travelDirection;
     private float _speed;
@@ -46,6 +52,15 @@ public class EnemyProjectile : MonoBehaviour
         }
 
         transform.position = start + _travelDirection * step;
+    }
+
+    /// <summary>Ends it in the air, hurting nobody.</summary>
+    public void FizzleOut()
+    {
+        if (_hasHit) return;
+        _hasHit = true;
+        if (hitEffect != null) Instantiate(hitEffect, transform.position, Quaternion.LookRotation(_travelDirection));
+        Destroy(gameObject);
     }
 
     private void HandleHit(Collider other, Vector3 hitPoint, Vector3 normal)

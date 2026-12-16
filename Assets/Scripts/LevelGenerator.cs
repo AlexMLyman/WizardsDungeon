@@ -43,6 +43,8 @@ public class LevelGenerator : MonoBehaviour
 
     [Header("Contents")]
     [SerializeField] private GameObject enemy;
+    [Tooltip("Other kinds of enemy to mix in. Every kind, including the one above, is equally likely.")]
+    [SerializeField] private List<GameObject> moreEnemies = new List<GameObject>();
     [Tooltip("Height of an enemy's pivot above the floor.")]
     [SerializeField] private float enemyHeight = 1.25f;
     [Tooltip("Floor cells per enemy.")]
@@ -53,6 +55,8 @@ public class LevelGenerator : MonoBehaviour
     [SerializeField] private GameObject health;
     [Tooltip("Left in dead ends, along with health.")]
     [SerializeField] private GameObject treasure;
+    [Tooltip("Left on perches and lava islands, beside the usual treasure. Empty uses the usual treasure.")]
+    [SerializeField] private GameObject bigTreasure;
 
     [SerializeField] private GameObject key;
     [SerializeField] private GameObject keyDoor;
@@ -160,6 +164,7 @@ public class LevelGenerator : MonoBehaviour
         Clear(level);
         WriteBlocks(level);
         level.lookSeed = seed;
+        ChooseWallStyles(level);
         level.Bake();
         AddRooms();
         AddContents(level);
@@ -668,6 +673,47 @@ public class LevelGenerator : MonoBehaviour
             }
     }
 
+    // One look per room, going through them all before using one twice. The start is always the first.
+    // It has its own random numbers so that adding a style doesn't change the layout of every seed.
+    private void ChooseWallStyles(VoxelLevel level)
+    {
+        TileTheme theme = level.palette != null ? level.palette.Get(wallBlock)?.theme : null;
+        if (theme == null || theme.wallStyles.Count == 0) return;
+        var random = new System.Random(seed * 31 + 7);
+        var styles = new int[_plans.Count];
+        var bag = new List<int>();
+        for (int i = 0; i < _plans.Count; i++)
+        {
+            Plan p = _plans[i];
+            if (p.passage) continue;
+            if (i > 0)
+            {
+                bool Fits(int s) => p.ceiling >= theme.wallStyles[s].minHeight;
+                if (!bag.Exists(Fits))
+                    for (int s = 0; s < theme.wallStyles.Count; s++) bag.Add(s);
+                List<int> fitting = bag.FindAll(Fits);
+                if (fitting.Count > 0) styles[i] = fitting[random.Next(fitting.Count)];
+                bag.Remove(styles[i]);
+            }
+            level.SetWallStyle(p.rect, styles[i], WindowsFace(p, random));
+        }
+    }
+
+    // Windows go on just one wall: the one with the fewest doorways, then the longest.
+    private static Vector3Int WindowsFace(Plan p, System.Random random)
+    {
+        Vector2Int best = Sides[0];
+        double bestScore = double.MinValue;
+        foreach (var side in Sides)
+        {
+            double score = (side.x != 0 ? p.rect.height : p.rect.width) + random.NextDouble() * 0.5;
+            foreach (var door in p.doors)
+                if (p.rect.Contains(door - side)) score -= 100;
+            if (score > bestScore) { bestScore = score; best = side; }
+        }
+        return new Vector3Int(-best.x, 0, -best.y); // into the room
+    }
+
     private void AddRooms()
     {
         Transform root = NewChild(RoomsName);
@@ -715,9 +761,11 @@ public class LevelGenerator : MonoBehaviour
 
             int enemies = Mathf.Max(1, Mathf.RoundToInt(OpenCells(p) / cellsPerEnemy));
             var placed = new List<Enemy>();
+            var kinds = new System.Random(seed * 17 + i);
             for (int n = 0; n < enemies; n++)
             {
-                GameObject e = Put(enemy, enemyHeight);
+                int kind = kinds.Next(moreEnemies.Count + 1);
+                GameObject e = Put(kind > 0 && moreEnemies[kind - 1] != null ? moreEnemies[kind - 1] : enemy, enemyHeight);
                 if (e != null) placed.Add(e.GetComponent<Enemy>());
             }
             if (_locked.Contains(i)) AddGates(i, placed, root, level);
@@ -733,7 +781,8 @@ public class LevelGenerator : MonoBehaviour
                     int best = 0;
                     for (int s = 1; s < spots.Count; s++)
                         if (FromMiddle(p, spots[s]) < FromMiddle(p, spots[best])) best = s;
-                    PutAt(n == 0 && i == _keyRoom ? key : treasure, spots[best] + p.rect.min, PivotHeight(n == 0 && i == _keyRoom ? key : treasure));
+                    GameObject reward = n == 1 ? treasure : i == _keyRoom ? key : bigTreasure != null ? bigTreasure : treasure;
+                    PutAt(reward, spots[best] + p.rect.min, PivotHeight(reward));
                     spots.RemoveAt(best);
                 }
             }
@@ -817,9 +866,24 @@ public class LevelGenerator : MonoBehaviour
 
                 float s = level.cellSize;
                 var outward = new Vector3(side.x, 0f, side.y);
-                Vector3 at = level.transform.TransformPoint(new Vector3(wall.x * s, floor * s + torchHeight, wall.y * s)) - outward * 0.3f;
-                Spawn(torch, at, Quaternion.LookRotation(outward), root);
-                placed++;
+                // One each side of a window or gate, never on top of it or against just one side.
+                bool IsFree(float t)
+                {
+                    Vector2Int cell = Vector2Int.FloorToInt(wall + (Vector2)side * 0.5f + along * t);
+                    return !level.HasLowWallPiece(new Vector3Int(cell.x, floor, cell.y), new Vector3Int(-side.x, 0, -side.y));
+                }
+                bool pair = !IsFree(-0.25f);
+                if (pair == IsFree(0.25f)) continue;
+                // To the middle of the next cell, whether this spot is in the middle of one or between two.
+                float apart = length % 2 == 1 ? 1f : 1.5f;
+                if (pair && (!IsFree(-apart) || !IsFree(apart))) continue;
+                for (int t = pair ? -1 : 0; t <= 1; t += 2)
+                {
+                    Vector2 spot = wall + along * (t * apart);
+                    Vector3 at = level.transform.TransformPoint(new Vector3(spot.x * s, floor * s + torchHeight, spot.y * s)) - outward * 0.3f;
+                    Spawn(torch, at, Quaternion.LookRotation(outward), root);
+                    placed++;
+                }
                 break;
             }
         }

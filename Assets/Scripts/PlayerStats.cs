@@ -62,17 +62,109 @@ public class PlayerStats : MonoBehaviour, IDamageable
 
     private void Start()
     {
+        ScreenFeedback.SetHealth(_currentHealth / maxHealth);
+        PushWave.Load();
         UpdateAllUI();
     }
 
+#if UNITY_EDITOR
+    // For trying poison and ice out until something in the game does them. Only in the editor.
+    private void Update()
+    {
+        var keyboard = UnityEngine.InputSystem.Keyboard.current;
+        if (keyboard != null && keyboard.pKey.wasPressedThisFrame) Poison(3f, 5);
+        if (keyboard != null && keyboard.oKey.wasPressedThisFrame) Freeze(2.5f);
+    }
+#endif
+
     #region Damage Handling
+    private const float PoisonInterval = 1f;
+    private Coroutine _poison;
+    private int _poisonHitsLeft;
+    private float _poisonImmuneUntil = -99f;
+
+    public bool IsPoisoned => _poison != null;
+
+    /// <summary>
+    /// Hurts right away, then again every second. Poisoning the player again while it lasts starts the time over
+    /// but doesn't add to it. It leaves at least 1 health: poison alone never kills.
+    /// </summary>
+    /// <param name="damage">Each time it hurts.</param>
+    /// <param name="seconds">How long it lasts.</param>
+    public void Poison(float damage, int seconds)
+    {
+        if (_controller != null && _controller.IsDashInvulnerable) return;
+        if (Time.time < _poisonImmuneUntil) return;
+        _poisonHitsLeft = Mathf.Max(_poisonHitsLeft, seconds);
+        if (_poison == null) _poison = StartCoroutine(BePoisoned(damage));
+    }
+
+    private System.Collections.IEnumerator BePoisoned(float damage)
+    {
+        ScreenFeedback.SetPoisoned(true);
+        HurtFromPoison(damage);
+        while (_poisonHitsLeft > 0)
+        {
+            yield return new WaitForSeconds(PoisonInterval);
+            _poisonHitsLeft--;
+            HurtFromPoison(damage);
+        }
+        ScreenFeedback.SetPoisoned(false);
+        _poison = null;
+    }
+
+    /// <summary>Freezes the player, unless they are dashing or were frozen just before.</summary>
+    public void Freeze(float seconds)
+    {
+        if (_controller != null && !_controller.IsDashInvulnerable) _controller.Freeze(seconds);
+    }
+
+    /// <param name="immunity">Seconds in which the player can't be poisoned again.</param>
+    public void CurePoison(float immunity)
+    {
+        _poisonImmuneUntil = Time.time + immunity;
+        if (_poison == null) return;
+        StopCoroutine(_poison);
+        _poison = null;
+        _poisonHitsLeft = 0;
+        ScreenFeedback.SetPoisoned(false);
+    }
+
+    // Can't be dodged, and doesn't knock the camera.
+    private void HurtFromPoison(float damage)
+    {
+        ScreenFeedback.Show(ScreenFeedback.Kind.Poison, 1f, Vector3.zero);
+        LoseHealth(damage, 1f);
+    }
+
     public void TakeDamage(float damageAmount, Vector3 hitPoint, Vector3 hitDirection, float force)
+        => TakeDamage(damageAmount, hitDirection, ScreenFeedback.Kind.Hit);
+
+    /// <param name="kind">How to show the player what hurt them.</param>
+    public void TakeDamage(float damageAmount, Vector3 hitDirection, ScreenFeedback.Kind kind)
     {
         // Grants a brief, global damage immunity during the early part of a dash - the primary
         // way to avoid an enemy projectile is still spatial (don't be where it is), this is a
         // small safety net on top for a near-frame-perfect dash timed right as a hit would land.
         if (_controller != null && _controller.IsDashInvulnerable) return;
 
+        if (damageAmount <= 0f) return;
+
+        // Even a small hit has to be noticed.
+        float strength = Mathf.Lerp(0.7f, 1f, damageAmount / (maxHealth * 0.25f));
+        ScreenFeedback.Show(kind, strength, hitDirection);
+        if (_controller != null)
+        {
+            _controller.KnockCamera(hitDirection, strength);
+            _controller.ShakeFromHit(strength);
+        }
+
+        LoseHealth(damageAmount, 0f);
+    }
+
+    /// <param name="leave">It can't take health below this.</param>
+    private void LoseHealth(float damageAmount, float leave)
+    {
         float damageToHealth = damageAmount;
 
         if (_currentArmor > 0)
@@ -84,7 +176,9 @@ public class PlayerStats : MonoBehaviour, IDamageable
             damageToHealth -= absorbedDamage;
         }
 
+        if (leave > 0f) damageToHealth = Mathf.Clamp(_currentHealth - leave, 0f, damageToHealth);
         _currentHealth -= damageToHealth;
+        ScreenFeedback.SetHealth(_currentHealth / maxHealth);
 
         onHealthChanged.Invoke(_currentHealth, maxHealth);
         onArmorChanged.Invoke(_currentArmor, maxArmor);
@@ -121,6 +215,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
         }
         
         _currentHealth = Mathf.Min(_currentHealth + amount, maxHealth);
+        ScreenFeedback.SetHealth(_currentHealth / maxHealth);
         onHealthChanged.Invoke(_currentHealth, maxHealth); // Update UI
         Debug.Log($"Health is now: {_currentHealth}/{maxHealth}");
         return true;

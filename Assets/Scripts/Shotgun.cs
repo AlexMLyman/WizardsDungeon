@@ -18,9 +18,13 @@ public class Shotgun : Weapon
         new Keyframe(0.3f, 1f),
         new Keyframe(1f, 0.25f));
 
+    [Tooltip("How much the screen shakes when it fires.")]
+    [SerializeField, Range(0f, 1f)] private float fireShake = 0.5f;
+
     protected override void Fire()
     {
         PlayFireEffects();
+        ScreenShake.Add(fireShake);
 
         Vector3 origin = cameraTransform.position;
         Vector3 spawnPos = GetMuzzlePosition();

@@ -18,6 +18,8 @@ Shader "Custom/EnvironmentTile"
 
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Dither.hlsl"
+        #include "PushRing.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -113,7 +115,9 @@ Shader "Custom/EnvironmentTile"
                     half3 warm = glow.rgb * (0.4 + 0.6 * glow.a) * lerp(_Shade, 1, 0.25);
                     color = lerp(color, warm, glow.a * (_GlowColor.w - 1));
                 }
-                return half4(color * mask, 1);
+                color *= mask;
+                if (_PushRing.w > 0) color = PushRing(color, input.positionWS, n);
+                return half4(color, 1);
             }
             ENDHLSL
         }

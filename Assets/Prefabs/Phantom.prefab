@@ -89,7 +89,12 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 8
   groundClearance: 0.1
-  corpseLifetime: 10
+  corpseLifetime: 15
+  stuffingBurst: {fileID: 9164365410563702258, guid: 30481f431cfb4b448b51b29302abaf33, type: 3}
+  stuffingAmount: 0.5
+  scraps: {fileID: 2800000, guid: 3f6a0c2b7d914e5c9a81e4d7b2c05f36, type: 3}
+  scream: {fileID: 2800000, guid: 5b8e2d7140c64f0fa3d96c1e8a7f2b94, type: 3}
+  pixels: {fileID: 2100000, guid: e55a25366089b39469e6039880532e2d, type: 2}
 --- !u!114 &2976865308850278356
 MonoBehaviour:
   m_ObjectHideFlags: 0

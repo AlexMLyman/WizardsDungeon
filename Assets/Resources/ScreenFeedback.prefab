@@ -1,0 +1,136 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3039698215678980735
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2679934363564063101}
+  - component: {fileID: 148102495759670427}
+  - component: {fileID: 5176371108028133710}
+  m_Layer: 0
+  m_Name: ScreenFeedback
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!224 &2679934363564063101
+RectTransform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3039698215678980735}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 0, y: 0, z: 0}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 0, y: 0}
+  m_SizeDelta: {x: 0, y: 0}
+  m_Pivot: {x: 0, y: 0}
+--- !u!223 &148102495759670427
+Canvas:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3039698215678980735}
+  m_Enabled: 1
+  serializedVersion: 3
+  m_RenderMode: 0
+  m_Camera: {fileID: 0}
+  m_PlaneDistance: 100
+  m_PixelPerfect: 0
+  m_ReceivesEvents: 1
+  m_OverrideSorting: 0
+  m_OverridePixelPerfect: 0
+  m_SortingBucketNormalizedSize: 0
+  m_VertexColorAlwaysGammaSpace: 0
+  m_UseReflectionProbes: 0
+  m_AdditionalShaderChannelsFlag: 0
+  m_UpdateRectTransformForStandalone: 0
+  m_SortingLayerID: 0
+  m_SortingOrder: -1
+  m_TargetDisplay: 0
+--- !u!114 &5176371108028133710
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3039698215678980735}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 03a353732b1f7f14bb2b6279369753c3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ScreenFeedback
+  shader: {fileID: 4800000, guid: 884fdcb9d2fcced43b60587f8ddc18d8, type: 3}
+  looks:
+  - name: Hit
+    color: {r: 0.8392157, g: 0.14117648, b: 0.17254902, a: 1}
+    innerColor: {r: 0.5019608, g: 0.05490196, b: 0.11764706, a: 1}
+    leftRightTopBottom: {x: 0.07, y: 0.07, z: 0.045, w: 0.045}
+    pointsAtSource: 1
+    flames: 0
+    pulses: 1
+    pushInTime: 0.08
+    seconds: 0.45
+  - name: Lava
+    color: {r: 1, g: 0.6901961, b: 0.23529412, a: 1}
+    innerColor: {r: 0.9019608, g: 0.32941177, b: 0.09411765, a: 1}
+    leftRightTopBottom: {x: 0.03, y: 0.03, z: 0, w: 0.21}
+    pointsAtSource: 0
+    flames: 1
+    pulses: 0
+    pushInTime: 0.08
+    seconds: 0.9
+  lowHealthLook: 3
+  lowHealth: 0.25
+  dullShader: {fileID: 4800000, guid: c659a40b7a8246c09dcab59ee3c2a266, type: 3}
+  dullTint: {r: 0.89411765, g: 0.61960787, b: 0.61960787, a: 1}
+  dullColorLoss: 0.7
+  dullAmount: {x: 0.27, y: 1}
+  dullFade: 0.6
+  poisonShader: {fileID: 4800000, guid: 5b0c7d1e9a3f4c62b8e4d7f1a2c39e56, type: 3}
+  poisonColor: {r: 0.34509805, g: 0.74509805, b: 0.20392157, a: 1}
+  poisonDarkColor: {r: 0.078431375, g: 0.34509805, b: 0.14901961, a: 1}
+  poisonSolid: 0.75
+  poisonRest: 0.042
+  poisonSurge: 0.082
+  poisonSurgeTime: 0.6
+  poisonWaves: 0.45
+  poisonWaveTime: 3
+  poisonFade: 0.9
+  poisonTint: {r: 0.6745098, g: 0.9254902, b: 0.5647059, a: 1}
+  iceShader: {fileID: 4800000, guid: 8e2f4b6a1c7d4f0395ab6cd3e8f17024, type: 3}
+  iceColor: {r: 1, g: 1, b: 1, a: 1}
+  iceMiddleColor: {r: 0.8627451, g: 0.9176471, b: 0.9411765, a: 1}
+  iceDarkColor: {r: 0.572549, g: 0.6666667, b: 0.7294118, a: 1}
+  iceSolid: 0.75
+  iceCorners: 9
+  iceGrowTime: 0.16
+  iceMeltTime: 0.6
+  iceBreakTime: 0.15
+  iceTint: {r: 0.6509804, g: 0.8392157, b: 0.9803922, a: 1}
+  iceColorLoss: 0.5
+  directionShader: {fileID: 4800000, guid: 571e8d95ae0e107438949092019242fd, type: 3}
+  showArc: 1
+  showSlash: 0
+  directionColor: {r: 1, g: 0.20392157, b: 0.20392157, a: 1}
+  directionOutline: {r: 0.27450982, g: 0.023529412, b: 0.0627451, a: 1}
+  arcTime: 0.6
+  slashTime: 0.2
+  arcRadius: 0.24
+  arcThickness: 0.026
+  arcWidth: 30
+  slashLength: 0.12
+  slashWidth: 0.07

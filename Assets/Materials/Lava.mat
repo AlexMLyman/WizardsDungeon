@@ -29,10 +29,11 @@ Material:
         m_Offset: {x: 0, y: 0}
     m_Ints: []
     m_Floats:
-    - _CrustAmount: 0.15
-    - _HotAmount: 0.25
-    - _RimAmount: 0.07
-    - _Speed: 3
+    - _BodyAt: 0.459
+    - _CrustAt: 0.09
+    - _HotAt: 0.802
+    - _RimAt: 0.22
+    - _Speed: 4
     m_Colors:
     - _Body: {r: 0.902, g: 0.32899997, b: 0.09399996, a: 1}
     - _Crust: {r: 0, g: 0, b: 0, a: 1}

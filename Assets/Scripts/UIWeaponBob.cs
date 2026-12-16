@@ -41,10 +41,18 @@ public class UIWeaponBob : MonoBehaviour, IWeaponBob
     private float _staticBobPhase;
     private Vector3 _defaultPosition;
 
+    // While the player is slowed by ice, the weapon bobs slowly and drags behind when they turn.
+    private const float HeavyBobSpeed = 0.45f, HeavyBobAmount = 2f, DragPerDegree = 0.004f, MaxDrag = 0.12f, DragReturn = 4f;
+    private FirstPersonController _player;
+    private Vector3 _drag;
+    private Vector3 _lastAngles;
+
     void Start()
     {
         if (weaponTransform == null) weaponTransform = transform;
         if (playerController == null) playerController = GetComponentInParent<CharacterController>();
+
+        if (playerController != null) _player = playerController.GetComponent<FirstPersonController>();
 
         _defaultPosition = weaponTransform.localPosition;
         // Randomized so weapons that happen to be visible at the same time don't float in lockstep.
@@ -54,6 +62,32 @@ public class UIWeaponBob : MonoBehaviour, IWeaponBob
     void Update()
     {
         if (playerController == null || weaponTransform == null) return;
+
+        weaponTransform.localPosition -= _drag;
+        Bob();
+        Drag();
+        weaponTransform.localPosition += _drag;
+    }
+
+    private void OnDisable() => _drag = Vector3.zero;
+
+    private void Drag()
+    {
+        Vector3 angles = weaponTransform.parent != null ? weaponTransform.parent.eulerAngles : Vector3.zero;
+        float heavy = _player != null ? _player.Heaviness : 0f;
+        if (heavy > 0f)
+        {
+            _drag.x -= Mathf.DeltaAngle(_lastAngles.y, angles.y) * DragPerDegree * heavy;
+            _drag.y += Mathf.DeltaAngle(_lastAngles.x, angles.x) * DragPerDegree * heavy;
+            _drag = Vector3.ClampMagnitude(_drag, MaxDrag);
+        }
+        _drag = Vector3.Lerp(_drag, Vector3.zero, Time.deltaTime * Mathf.Lerp(15f, DragReturn, heavy));
+        _lastAngles = angles;
+    }
+
+    private void Bob()
+    {
+        if (_player != null && _player.IsFrozenSolid) return; // stuck, like the rest of the player
 
         // Get the player's horizontal speed (ignoring vertical falling/jumping)
         Vector3 horizontalVelocity = new Vector3(playerController.velocity.x, 0, playerController.velocity.z);
@@ -65,6 +99,12 @@ public class UIWeaponBob : MonoBehaviour, IWeaponBob
             bool isRunning = currentSpeed > sprintSpeedThreshold;
             float targetBobSpeed = isRunning ? runBobSpeed : walkBobSpeed;
             float targetBobAmount = isRunning ? runBobAmount : walkBobAmount;
+
+            if (_player != null)
+            {
+                targetBobSpeed *= Mathf.Lerp(1f, HeavyBobSpeed, _player.Heaviness);
+                targetBobAmount *= Mathf.Lerp(1f, HeavyBobAmount, _player.Heaviness);
+            }
 
             // 2. Advance the mathematical timer
             _timer += Time.deltaTime * targetBobSpeed;

@@ -7,10 +7,13 @@ using UnityEngine;
 /// Scene-view painting for a VoxelLevel. Activate from the tools overlay (top-left of the Scene
 /// view) while a VoxelLevel is selected, or via "Start Painting" on the component.
 ///
-/// MODES (F toggles Block / Face; X toggles the erase/clear action within a mode; Shift = opposite)
+/// MODES (F cycles Block / Face / Ramp / Wall; X toggles the erase/clear action within a mode; Shift = opposite)
 ///   BLOCK : place or erase whole blocks.
 ///   FACE  : stamp the current detail material onto a single face, or erase to revert that face
 ///           to the block type's default.
+///   WALL  : put a window, gate or pillar on a wall, picked from the pictures in the panel. Erasing
+///           leaves plain brick, including where the rules had put something. Small pieces go in the middle
+///           of a block or on the line between two, whichever is nearer. Also under Tools > Paint Walls.
 ///
 /// CONTROLS
 ///   Left click / drag ...... act (block: place/erase, plane-locked; face: paint/clear per face)
@@ -20,13 +23,15 @@ using UnityEngine;
 ///   Ctrl/Cmd + click ....... (block mode) eyedropper the clicked block type
 ///   [  /  ] ................ lower / raise the build layer (Y)
 ///   ,  /  . ................ previous / next block (block mode) or face material (face mode)
+///                            or wall piece (wall mode)
 /// </summary>
 [EditorTool("Voxel Paint", typeof(VoxelLevel))]
 public class VoxelPaintTool : EditorTool
 {
-    private enum Mode { Block, Face, Ramp }
+    private enum Mode { Block, Face, Ramp, Wall }
+    private const int ModeCount = 4;
 
-    private Mode _mode = Mode.Block;
+    private static Mode _mode = Mode.Block; // static so that Tools > Paint Walls can set it
     private bool _erase;   // sticky erase/clear action
     private int _rampDir;  // ramp climb direction 0..3
 
@@ -63,6 +68,7 @@ public class VoxelPaintTool : EditorTool
 
         if (_mode == Mode.Block)      BlockModeGUI(level, e, eraseIntent, sampleMode);
         else if (_mode == Mode.Face)  FaceModeGUI(level, e, eraseIntent);
+        else if (_mode == Mode.Wall)  WallModeGUI(level, e, eraseIntent);
         else                          RampModeGUI(level, e, eraseIntent);
 
         if (e.type == EventType.MouseMove || e.type == EventType.MouseDrag)
@@ -200,6 +206,170 @@ public class VoxelPaintTool : EditorTool
     }
 
     // ==================================================================
+    //  WALL MODE
+    // ==================================================================
+    private enum WallTool { Piece, Pillar, Reset }
+
+    private static readonly (string name, WallTool tool, TileTheme.WallPiece piece)[] WallChoices =
+    {
+        ("Barred window", WallTool.Piece, TileTheme.WallPiece.Barred),
+        ("Arched window", WallTool.Piece, TileTheme.WallPiece.Arched),
+        ("Arrow slit", WallTool.Piece, TileTheme.WallPiece.ArrowSlit),
+        ("Grate", WallTool.Piece, TileTheme.WallPiece.Grate),
+        ("Vent", WallTool.Piece, TileTheme.WallPiece.Vent),
+        ("Chapel window", WallTool.Piece, TileTheme.WallPiece.Chapel),
+        ("Round window", WallTool.Piece, TileTheme.WallPiece.Round),
+        ("Gate", WallTool.Piece, TileTheme.WallPiece.Gate),
+        ("Drain", WallTool.Piece, TileTheme.WallPiece.Drain),
+        ("Pillar, the full height of the wall", WallTool.Pillar, TileTheme.WallPiece.None),
+        ("Small barred window", WallTool.Piece, TileTheme.WallPiece.SmallBarred),
+        ("Small slot", WallTool.Piece, TileTheme.WallPiece.SmallSlot),
+        ("Small arched window", WallTool.Piece, TileTheme.WallPiece.SmallArched),
+        ("Small arched slot", WallTool.Piece, TileTheme.WallPiece.SmallArchedSlot),
+        ("Small cross window", WallTool.Piece, TileTheme.WallPiece.SmallCross),
+        ("Small round window", WallTool.Piece, TileTheme.WallPiece.SmallRound),
+        ("Small vent", WallTool.Piece, TileTheme.WallPiece.SmallVent),
+        ("Small grate", WallTool.Piece, TileTheme.WallPiece.SmallGrate),
+        ("Hole", WallTool.Piece, TileTheme.WallPiece.SmallHole),
+        ("Plain brick", WallTool.Piece, TileTheme.WallPiece.None),
+        ("Undo painting: back to what the rules put there", WallTool.Reset, TileTheme.WallPiece.None),
+    };
+    private const int WallChoicesPerRow = 10;
+    private const float ThumbWidth = 32f, ThumbHeight = 64f, ThumbGap = 6f;
+
+    private static int _wallChoice;
+    private float _strokeHeight; // keeps a dragged row of small pieces level
+
+    [MenuItem("Tools/Paint Walls")]
+    private static void PaintWalls()
+    {
+        var level = Selection.activeGameObject != null ? Selection.activeGameObject.GetComponentInParent<VoxelLevel>() : null;
+        if (level == null) level = Object.FindFirstObjectByType<VoxelLevel>();
+        if (level == null)
+        {
+            EditorUtility.DisplayDialog("Paint Walls", "This scene has no Voxel Level to paint on.", "OK");
+            return;
+        }
+        Selection.activeGameObject = level.gameObject;
+        _mode = Mode.Wall;
+        // The tool only becomes available once the selection has changed.
+        EditorApplication.delayCall += () => { ToolManager.SetActiveTool<VoxelPaintTool>(); SceneView.RepaintAll(); };
+    }
+
+    private void WallModeGUI(VoxelLevel level, Event e, bool erase)
+    {
+        var choice = WallChoices[_wallChoice];
+        bool overPanel = HudRect.Contains(e.mousePosition);
+        Vector3Int cell = default, normal = default;
+        int face = -1;
+        bool haveWall = !overPanel && FaceTarget(level, e.mousePosition, out cell, out normal, out face) && level.CanPaintWall(cell, face);
+
+        TileTheme.WallPiece piece = choice.piece;
+        float height = 0f;
+        if (haveWall && !erase && TileTheme.BetweenBlocks(piece) != TileTheme.WallPiece.None)
+        {
+            height = _painting ? _strokeHeight : HeightOnWall(level, e.mousePosition, cell, normal);
+            cell.y = Mathf.FloorToInt(height);
+            haveWall = level.CanPaintWall(cell, face);
+            if (haveWall) level.SnapWallPiece(ref cell, face, ref piece, height);
+        }
+
+        if (haveWall)
+        {
+            bool removes = erase || choice.tool == WallTool.Reset || (choice.tool == WallTool.Piece && choice.piece == TileTheme.WallPiece.None);
+            List<Vector3Int> cells = removes ? level.WallPieceOn(cell, face)
+                : choice.tool == WallTool.Pillar ? level.WallColumn(cell, face)
+                : level.WallPieceCells(cell, face, TileTheme.BlocksHigh(piece));
+            Handles.zTest = UnityEngine.Rendering.CompareFunction.LessEqual;
+            bool between = !removes && piece != choice.piece; // outline one block, across the line
+            if (between) cells.RemoveAt(1);
+            foreach (var c in cells)
+                DrawFaceHighlight(level, c + (between ? Vector3.up * 0.5f : Vector3.zero), normal, removes ? new Color(1f, 0.35f, 0.25f, 1f) : new Color(0.4f, 1f, 0.5f, 1f));
+        }
+
+        if (e.alt || e.button != 0) return;
+
+        if (e.type == EventType.MouseDown && haveWall)
+        {
+            _painting = true;
+            _strokeErase = erase;
+            _strokeHeight = height;
+            _faceStroke.Clear();
+            _undoGroup = Undo.GetCurrentGroup();
+            ApplyWall(level, cell, face, piece, erase);
+            e.Use();
+        }
+        else if (e.type == EventType.MouseDrag && _painting)
+        {
+            if (haveWall) ApplyWall(level, cell, face, piece, _strokeErase);
+            e.Use();
+        }
+        else if (e.type == EventType.MouseUp && _painting)
+        {
+            _painting = false;
+            Undo.CollapseUndoOperations(_undoGroup);
+            e.Use();
+        }
+        else if (e.type == EventType.MouseDown && overPanel) e.Use();
+    }
+
+    private void ApplyWall(VoxelLevel level, Vector3Int cell, int face, TileTheme.WallPiece piece, bool erase)
+    {
+        // Once per column of wall in a stroke, so a small drag doesn't climb or redo the same piece.
+        if (!_faceStroke.Add((new Vector3Int(cell.x, 0, cell.z), face))) return;
+
+        Undo.RegisterCompleteObjectUndo(level, "Paint Wall");
+        var choice = WallChoices[_wallChoice];
+        bool changed = erase ? level.PaintWall(cell, face, TileTheme.WallPiece.None)
+            : choice.tool == WallTool.Reset ? level.ResetWall(cell, face)
+            : choice.tool == WallTool.Pillar ? level.PaintPillar(cell, face)
+            : level.PaintWall(cell, face, piece);
+        if (!changed) return;
+        level.RebuildSurface(); // no blocks changed, so the colliders can stay
+        EditorUtility.SetDirty(level);
+        UnityEditor.SceneManagement.EditorSceneManager.MarkSceneDirty(level.gameObject.scene);
+    }
+
+    private static Material WallSheet(VoxelLevel level)
+    {
+        for (int i = 0; i < level.palette.Count; i++)
+        {
+            TileTheme theme = level.palette.Get(i)?.theme;
+            if (theme != null && theme.wallSheet != null) return theme.wallSheet;
+        }
+        return null;
+    }
+
+    // Two blocks of wall with the piece on it, cut from the wall sheet.
+    private static void DrawWallChoices(VoxelLevel level)
+    {
+        Material sheet = WallSheet(level);
+        if (sheet == null) { GUILayout.Label("No block in the palette has a theme with a wall sheet."); return; }
+        for (int start = 0; start < WallChoices.Length; start += WallChoicesPerRow)
+        {
+            Rect line = GUILayoutUtility.GetRect(WallChoicesPerRow * (ThumbWidth + ThumbGap), ThumbHeight + ThumbGap);
+            for (int i = start; i < Mathf.Min(start + WallChoicesPerRow, WallChoices.Length); i++)
+            {
+                var choice = WallChoices[i];
+                var r = new Rect(line.x + (i - start) * (ThumbWidth + ThumbGap) + 3f, line.y + 3f, ThumbWidth, ThumbHeight);
+                if (i == _wallChoice) EditorGUI.DrawRect(new Rect(r.x - 3f, r.y - 3f, r.width + 6f, r.height + 6f), new Color(0.45f, 1f, 0.55f));
+                if (GUI.Button(r, new GUIContent(choice.tool == WallTool.Reset ? "Auto" : "", choice.name), GUI.skin.box)) _wallChoice = i;
+                if (choice.tool == WallTool.Reset) continue;
+
+                int low = choice.tool == WallTool.Pillar ? TileTheme.PillarRow(0, 2) : (int)choice.piece;
+                int high = choice.tool == WallTool.Pillar ? TileTheme.PillarRow(1, 2)
+                    : TileTheme.BlocksHigh(choice.piece) == 2 ? low + TileTheme.BrickCycle : 0;
+                DrawWallTile(sheet, new Rect(r.x, r.y + ThumbWidth, ThumbWidth, ThumbWidth), low);
+                DrawWallTile(sheet, new Rect(r.x, r.y, ThumbWidth, ThumbWidth), high + 1);
+            }
+        }
+        GUILayout.Label(WallChoices[_wallChoice].name, EditorStyles.boldLabel);
+    }
+
+    private static void DrawWallTile(Material sheet, Rect at, int row)
+        => GUI.DrawTextureWithTexCoords(at, sheet.mainTexture, new Rect(0f, row / (float)TileTheme.SheetRows, 1f, 1f / TileTheme.SheetRows), false);
+
+    // ==================================================================
     //  RAMP MODE
     // ==================================================================
     private void RampModeGUI(VoxelLevel level, Event e, bool eraseMode)
@@ -282,16 +452,18 @@ public class VoxelPaintTool : EditorTool
         bool handled = true;
         switch (e.keyCode)
         {
-            case KeyCode.F: _mode = (Mode)(((int)_mode + 1) % 3); break;
+            case KeyCode.F: _mode = (Mode)(((int)_mode + 1) % ModeCount); break;
             case KeyCode.X: _erase = !_erase; break;
             case KeyCode.LeftBracket:  level.currentLayer--; break;
             case KeyCode.RightBracket: level.currentLayer++; break;
             case KeyCode.Comma:
-                if (_mode == Mode.Face) level.currentFaceMaterial = Mathf.Max(0, level.currentFaceMaterial - 1);
+                if (_mode == Mode.Wall) _wallChoice = Mathf.Max(0, _wallChoice - 1);
+                else if (_mode == Mode.Face) level.currentFaceMaterial = Mathf.Max(0, level.currentFaceMaterial - 1);
                 else level.currentBlock = Mathf.Max(0, level.currentBlock - 1);
                 break;
             case KeyCode.Period:
-                if (_mode == Mode.Face) level.currentFaceMaterial = Mathf.Min(Mathf.Max(0, level.palette.FaceCount - 1), level.currentFaceMaterial + 1);
+                if (_mode == Mode.Wall) _wallChoice = Mathf.Min(WallChoices.Length - 1, _wallChoice + 1);
+                else if (_mode == Mode.Face) level.currentFaceMaterial = Mathf.Min(Mathf.Max(0, level.palette.FaceCount - 1), level.currentFaceMaterial + 1);
                 else level.currentBlock = Mathf.Min(level.palette.Count - 1, level.currentBlock + 1);
                 break;
             case KeyCode.R:
@@ -345,6 +517,16 @@ public class VoxelPaintTool : EditorTool
         if (normal == Vector3Int.zero) return false;
         face = VoxelLevel.FaceIndex(normal);
         return face >= 0;
+    }
+
+    // How far up the mouse is on the wall it points at, in blocks.
+    private static float HeightOnWall(VoxelLevel level, Vector2 mouse, Vector3Int cell, Vector3Int normal)
+    {
+        ToLocalRay(level, mouse, out Vector3 o, out Vector3 d);
+        int axis = AxisOf(normal);
+        float plane = cell[axis] + (normal[axis] > 0 ? 1f : 0f);
+        float height = o.y + d.y * (plane - o[axis]) / d[axis];
+        return Mathf.Clamp(height, cell.y, cell.y + 0.999f); // rounding mustn't move it to the next block
     }
 
     private static bool RayToPlaneCell(VoxelLevel level, Vector2 mouse, int axis, int plane, out Vector3Int cell)
@@ -417,10 +599,10 @@ public class VoxelPaintTool : EditorTool
         Handles.DrawWireCube(c, size);
     }
 
-    private static void DrawFaceHighlight(VoxelLevel level, Vector3Int cell, Vector3Int d, Color color)
+    private static void DrawFaceHighlight(VoxelLevel level, Vector3 cell, Vector3Int d, Color color)
     {
         Vector3 n = ((Vector3)d).normalized;
-        Vector3 center = level.CellToLocalCenter(cell) + n * (level.cellSize * 0.5f);
+        Vector3 center = (cell + Vector3.one * 0.5f) * level.cellSize + n * (level.cellSize * 0.5f);
         Vector3 refUp = Mathf.Abs(d.y) == 1 ? Vector3.forward : Vector3.up;
         Vector3 right = Vector3.Cross(refUp, n).normalized * (level.cellSize * 0.5f);
         Vector3 up = Vector3.Cross(n, right.normalized).normalized * (level.cellSize * 0.5f);
@@ -454,15 +636,18 @@ public class VoxelPaintTool : EditorTool
         Handles.color = prev;
     }
 
+    private static Rect HudRect => _mode == Mode.Wall
+        ? new Rect(8, 8, WallChoicesPerRow * (ThumbWidth + ThumbGap) + 18f, 310f) : new Rect(8, 8, 330, 176);
+
     private void DrawHud(VoxelLevel level, bool eraseIntent, bool sampleMode)
     {
         Handles.BeginGUI();
-        GUILayout.BeginArea(new Rect(8, 8, 330, 176), GUI.skin.box);
+        GUILayout.BeginArea(HudRect, GUI.skin.box);
 
-        string modeName = _mode == Mode.Face ? "FACE" : _mode == Mode.Ramp ? "RAMP" : "BLOCK";
+        string modeName = _mode == Mode.Wall ? "WALL" : _mode == Mode.Face ? "FACE" : _mode == Mode.Ramp ? "RAMP" : "BLOCK";
         string action = sampleMode ? "SAMPLE"
                       : (eraseIntent ? (_mode == Mode.Face ? "CLEAR" : "ERASE")
-                                     : (_mode == Mode.Face ? "PAINT" : "PLACE"));
+                                     : (_mode == Mode.Face || _mode == Mode.Wall ? "PAINT" : "PLACE"));
         var style = new GUIStyle(EditorStyles.boldLabel);
         style.normal.textColor = eraseIntent ? new Color(1f, 0.45f, 0.35f) : new Color(0.45f, 1f, 0.55f);
 
@@ -471,7 +656,17 @@ public class VoxelPaintTool : EditorTool
             GUILayout.Label($"{modeName}  ·  {action}", style);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button("Mode (F)", GUILayout.Width(80)))
-                _mode = (Mode)(((int)_mode + 1) % 3);
+                _mode = (Mode)(((int)_mode + 1) % ModeCount);
+        }
+
+        if (_mode == Mode.Wall)
+        {
+            DrawWallChoices(level);
+            GUILayout.Label("Small pieces snap to the middle of a block or the line between two.");
+            GUILayout.Label("Click a wall · Shift or X: plain brick · , . next · F mode");
+            GUILayout.EndArea();
+            Handles.EndGUI();
+            return;
         }
 
         if (_mode == Mode.Face)

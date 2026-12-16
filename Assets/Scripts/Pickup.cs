@@ -22,6 +22,11 @@ public class Pickup : MonoBehaviour
     [Tooltip("This is a key for a KeyDoor.")]
     [SerializeField] private bool isKey = false;
 
+    [Tooltip("Stops poison. Left where it is if the player isn't poisoned and has nothing else to gain from it.")]
+    [SerializeField] private bool curesPoison = false;
+    [Tooltip("Seconds after picking it up in which the player can't be poisoned.")]
+    [SerializeField] private float poisonImmunity = 0f;
+
     // This object's own Collider doubles as the magnet-detection range - size it slightly
     // larger than the sprite. On entry the pickup flies to the player's camera instead of
     // being collected on the spot.
@@ -141,6 +146,7 @@ public class Pickup : MonoBehaviour
         if (armorAmount > 0f && playerStats.HasRoomForArmor()) return true;
         if (manaAmount > 0f && playerStats.HasRoomForMana()) return true;
         if (scoreAmount > 0 || isKey) return true;
+        if (curesPoison && playerStats.IsPoisoned) return true;
         return false;
     }
 
@@ -160,6 +166,13 @@ public class Pickup : MonoBehaviour
         if (isKey)
         {
             playerStats.AddKey();
+            grantedAnything = true;
+        }
+
+        // Last, because drinking it only to heal still protects the player for a moment.
+        if (curesPoison && (grantedAnything || playerStats.IsPoisoned))
+        {
+            playerStats.CurePoison(poisonImmunity);
             grantedAnything = true;
         }
 

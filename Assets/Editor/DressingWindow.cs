@@ -219,7 +219,7 @@ public class DressingWindow : EditorWindow
         if (prop != null)
         {
             var source = PropSprite(prop).transform;
-            PropPose(point, normal, out Vector3 position, out Quaternion rotation);
+            PropPose(prop, point, normal, out Vector3 position, out Quaternion rotation);
             _ghost.sprite = sprite;
             _ghost.flipX = false;
             _ghost.transform.SetPositionAndRotation(
@@ -241,16 +241,17 @@ public class DressingWindow : EditorWindow
     public static GameObject CreateProp(GameObject prefab, Vector3 point, Vector3 normal)
     {
         var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
-        PropPose(point, normal, out Vector3 position, out Quaternion rotation);
+        PropPose(prefab, point, normal, out Vector3 position, out Quaternion rotation);
         go.transform.SetPositionAndRotation(position, rotation);
         return go;
     }
 
-    // Always upright. On a wall it hangs in front, facing out; on a floor it stands facing south.
-    private static void PropPose(Vector3 point, Vector3 normal, out Vector3 position, out Quaternion rotation)
+    // Always upright. On a wall it hangs in front, facing out; on a floor it stands facing south,
+    // raised by the height saved in the prefab, which pickups use to float.
+    private static void PropPose(GameObject prefab, Vector3 point, Vector3 normal, out Vector3 position, out Quaternion rotation)
     {
         bool wall = Mathf.Abs(normal.y) < 0.5f;
-        position = wall ? point + normal * WallGap : point;
+        position = wall ? point + normal * WallGap : point + Vector3.up * prefab.transform.position.y;
         rotation = wall ? Quaternion.LookRotation(-normal, Vector3.up) : Quaternion.identity;
     }
 

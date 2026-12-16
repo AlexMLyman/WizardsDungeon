@@ -129,6 +129,9 @@ public class FirstPersonController : MonoBehaviour
     private float _dashCooldownTimer = 0f;
     private int _airDashesUsed = 0;
     private Vector3 _dashDirection = Vector3.zero;
+    private Vector3 _shove; // speed added by a heavy hit, on top of walking
+    private const float ShoveFade = 6f;
+    private Vector3 _shoved; // how much of the last step was the shove
     private Vector3 _preDashHorizontalVel = Vector3.zero; // for blending back after dash
     private float _dashIFrameTimer = 0f;
     private float _dashSteerLockTimer = 0f;
@@ -158,6 +161,30 @@ public class FirstPersonController : MonoBehaviour
     private float _mantleTimer, _mantleTime;
     private Vector3 _mantleFrom, _mantleTo;
 
+    [Header("Frozen")]
+    [Tooltip("Seconds the player can't move at all. After that they can, but slowly and without dashing.")]
+    [SerializeField] private float frozenTime = 0.4f;
+    [Tooltip("Seconds at the end in which the speed comes back.")]
+    [SerializeField] private float thawTime = 0.6f;
+    [Tooltip("Share of the normal speed while slowed.")]
+    [Range(0f, 1f)] public float SlowedSpeed = 0.35f;
+    [Tooltip("Share of the normal jump height while slowed.")]
+    [SerializeField, Range(0f, 1f)] private float slowedJump = 0.5f;
+    [Tooltip("SpeedChangeRate while slowed. Lower takes longer to get going and to stop.")]
+    [SerializeField] private float slowedGrip = 4f;
+    [Tooltip("Seconds after thawing before it can happen again.")]
+    [SerializeField] private float freezeImmunity = 2f;
+    [SerializeField, Range(0f, 1f)] private float freezeShake = 0.6f;
+
+    private float _stuckUntil = -99f, _slowedUntil = -99f;
+    private bool IsStuck => Time.time < _stuckUntil;
+    private bool IsFrozen => Time.time < _slowedUntil;
+
+    /// <summary>1 while slowed by ice, going down to 0 as it thaws.</summary>
+    public float Heaviness => Mathf.Clamp01((_slowedUntil - Time.time) / Mathf.Max(thawTime, 0.01f));
+    /// <summary>Right after being frozen, when the player can't move.</summary>
+    public bool IsFrozenSolid => IsStuck;
+
     [Header("Dash Gravity Control")]
     public bool suspendGravityDuringAirDash = true;  // disable gravity while dashing in air
     public bool clampUpwardVelocityOnAirDashStart = true; // optional: prevent gaining height on start
@@ -181,31 +208,16 @@ public class FirstPersonController : MonoBehaviour
 
 
     #region Attack Settings
-    [Header("Pushback Attack")]
-    [Tooltip("Shockwave visual (ring of pieces flying outward) that plays when the pushback fires. Its radius is driven from Kick Range every time, so it always matches the actual AoE.")]
-    [SerializeField] private PushbackShockwaveVisual pushbackShockwaveVisual;
-    [Tooltip("How long the shockwave's outward burst+fade takes.")]
-    [SerializeField] private float kickVisualDuration = 0.25f;
-    [Tooltip("The radius of the pushback AoE, centered on the player.")]
-    [SerializeField] private float kickRange = 2.5f;
-    [Tooltip("The damage dealt to each enemy caught in the pushback.")]
-    [SerializeField] private float kickDamage = 25f;
-    [Tooltip("How long the player must wait between pushbacks.")]
-    [SerializeField] private float attackCooldown = 0.6f;
-    [Tooltip("Which layers the pushback can hit.")]
+    [Header("Push Spell")]
+    [Tooltip("Which layers the weapons can hit, besides the environment. The push spell is set up on Assets/Resources/PushWave.prefab.")]
     [SerializeField] private LayerMask attackableLayers;
-    [Tooltip("How hard enemies are pushed away from the player (horizontal component).")]
-    [SerializeField] private float kickForce = 25;
-    [Tooltip("How hard enemies are pushed upward, blended with the horizontal push above - same shape as the bulldozer's dashPlowForce/dashPlowUpwardForce.")]
-    [SerializeField] private float kickUpwardForce = 8f;
+    [Tooltip("How much the view jolts back as the push goes off. 1 is as much as a heavy hit.")]
+    [SerializeField] private float pushRecoil = 1.2f;
+    [Tooltip("How much the screen shakes as the push goes off.")]
+    [SerializeField, Range(0f, 1f)] private float pushShake = 0.9f;
+    [Tooltip("How much the screen shakes when the player takes a heavy hit. Lighter hits shake it less.")]
+    [SerializeField, Range(0f, 1f)] private float hurtShake = 0.6f;
 
-
-    [Header("Pushback Audio")]
-    [SerializeField] private AudioClip[] hitClips;
-    [SerializeField] private AudioSource attackAudioSource;
-
-    // Private state for attacking
-    private float _attackCooldownTimer = 0f;
     private bool _attackInput; // Cache attack input
     #endregion
     private HashSet<Collider> _enemiesHitDuringDash = new HashSet<Collider>();
@@ -231,6 +243,13 @@ public class FirstPersonController : MonoBehaviour
     public float dashPlowForce = 25f;
     public float dashPlowUpwardForce = 8f;
     public float dashPlowDamage = 0f;
+    [Tooltip("Metres ahead that a dash breaks barrels. Any later and they break behind the camera, unseen.")]
+    [SerializeField] private float dashSmashReach = 3f;
+    [Tooltip("How far past the end of the dash the pieces and loot are thrown, in metres.")]
+    [SerializeField] private float dashSmashThrow = 2.5f;
+    [Tooltip("Real seconds the game almost stops for on the first barrel of a dash. 0 turns it off.")]
+    [SerializeField] private float dashSmashPause = 0.06f;
+    private bool _smashedThisDash;
 
 
     [Header("Strafe Tilt")]
@@ -256,6 +275,12 @@ public class FirstPersonController : MonoBehaviour
     #endregion
     // Private state for the tilt
     private float _currentStrafeTilt = 0f;
+    [Tooltip("How many degrees being hurt knocks the camera, at most.")]
+    [SerializeField] private float hurtKnock = 4f;
+    [Tooltip("Seconds for the camera to settle again, roughly.")]
+    [SerializeField] private float hurtKnockTime = 0.1f;
+    private Vector2 _hurtKnock; // pitch and roll
+    private Vector3 _cameraRestPosition;
     private float _dashLeanTarget = 0f; // set when a dash starts
     private float _dashLean = 0f;
     private float _dashMovement = 1f; // share of the dash really happening; 0 when blocked by a wall
@@ -349,6 +374,7 @@ public class FirstPersonController : MonoBehaviour
         }
 
         _hittableMask = attackableLayers | environmentLayers;
+        if (CinemachineCameraTarget != null) _cameraRestPosition = CinemachineCameraTarget.localPosition;
 
         InitializeWeapons();
     }
@@ -372,9 +398,6 @@ public class FirstPersonController : MonoBehaviour
         _switchWeaponRightInput = _input.switchWeaponRight; 
         _lookInput = _input.look;
 
-        if (_attackCooldownTimer > 0){
-            _attackCooldownTimer -= Time.deltaTime;
-        }
 
         if (_dashInput && !_lastDashInput){
             _dashRequested = true;
@@ -479,6 +502,7 @@ private void FixedUpdate()
         if (_dashIFrameTimer > 0f) _dashIFrameTimer -= Time.fixedDeltaTime;
         if (_dashSteerLockTimer > 0f) _dashSteerLockTimer -= Time.fixedDeltaTime;
 
+        if (IsFrozen) _dashRequested = false;
         if (_isDashing) return; // already dashing
         if (!_dashRequested || _dashRequestTimer <= 0f) return;
         if (_dashCooldownTimer > 0f) return;
@@ -508,6 +532,7 @@ private void FixedUpdate()
         _isDashing = true;
         _dashTimer = dashDuration;
         _enemiesHitDuringDash.Clear();
+        _smashedThisDash = false;
         _dashCooldownTimer = dashCooldown;
         _dashSteerLockTimer = dashSteerLock;
         _dashIFrameTimer = dashIFrameTime;
@@ -535,6 +560,13 @@ private void FixedUpdate()
         DashStartImpulse();
     }
 
+    /// <summary>Knocks the player back this far. They can still walk, shoot and dash out of it.</summary>
+    public void Shove(Vector3 distance){
+        if (IsDashInvulnerable) return;
+        distance.y = 0f;
+        _shove = distance * ShoveFade;
+    }
+
     private void DashStartImpulse(){
         _dashFOVTarget = dashFOVAdd;   // aim for full amplitude
         _dashFOVTimer = dashFOVDuration;
@@ -553,6 +585,11 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
     {
         if (hit.collider.TryGetComponent(out Lava lava)){
             TouchLava(lava);
+            return;
+        }
+
+        if (_isDashing && hit.moveDirection.y > -0.3f && hit.collider.GetComponentInParent<Breakable>() is Breakable { enabled: true } breakable){
+            Smash(breakable, 0f);
             return;
         }
 
@@ -687,10 +724,10 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
         if (_verticalVelocity <= 0f) _isBouncing = false;
 
         // jump
-        bool canJump = !_isBouncing && jumpBufferCounter > 0f && (Grounded || (Time.time - lastGroundedTime) <= coyoteTime) && HeadRoom;
+        bool canJump = !_isBouncing && !IsStuck && jumpBufferCounter > 0f && (Grounded || (Time.time - lastGroundedTime) <= coyoteTime) && HeadRoom;
         //execute jump
         if (canJump && _jumpTimeoutDelta <= 0.01f){
-            _verticalVelocity = Mathf.Sqrt(JumpHeight * -2f * Gravity);
+            _verticalVelocity = Mathf.Sqrt(JumpHeight * Mathf.Lerp(1f, slowedJump, Heaviness) * -2f * Gravity);
             _jumpTimeoutDelta = JumpTimeout;
             jumpBufferCounter = 0f;
             lastGroundedTime = -99f;
@@ -728,6 +765,7 @@ private void OnControllerColliderHit(ControllerColliderHit hit)
 private void Move()
     {
         Vector3 targetHorizontalVel;
+        float changeRate = SpeedChangeRate;
         bool dashing = _isDashing && !_isLockedInLaunch; // the last step of a dash clears _isDashing below
 
         if (_isLockedInLaunch){
@@ -745,6 +783,11 @@ private void Move()
         else{
             float targetSpeed = _sprintInput ? SprintSpeed : MoveSpeed;
             if (_moveInput == Vector2.zero) targetSpeed = 0.0f;
+            if (IsFrozen){
+                targetSpeed *= IsStuck ? 0f : Mathf.Lerp(1f, SlowedSpeed, Heaviness);
+                // Stuck to the ground at once, but a jump carries on.
+                if (!IsStuck || !Grounded) changeRate = Mathf.Lerp(SpeedChangeRate, slowedGrip, Heaviness);
+            }
 
             Vector3 inputDirection = new Vector3(_moveInput.x, 0.0f, _moveInput.y);
             Vector3 relativeDirection = (transform.right * inputDirection.x + transform.forward * inputDirection.z).normalized;
@@ -753,14 +796,25 @@ private void Move()
         }
 
         // Smoothly interpolate the current horizontal velocity towards the target
-        Vector3 currentHorizontalVel = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z);
-        Vector3 finalHorizontalVel = Vector3.Lerp(currentHorizontalVel, targetHorizontalVel, Time.fixedDeltaTime * SpeedChangeRate);
+        if (dashing || _isLockedInLaunch) _shove = Vector3.zero;
+        Vector3 currentHorizontalVel = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z) - _shoved;
+        Vector3 finalHorizontalVel = Vector3.Lerp(currentHorizontalVel, targetHorizontalVel, Time.fixedDeltaTime * changeRate);
 
         // Combine horizontal and vertical movement for the final move call
-        Vector3 finalVelocity = finalHorizontalVel + Vector3.up * _verticalVelocity;
+        Vector3 finalVelocity = finalHorizontalVel + _shove + Vector3.up * _verticalVelocity;
 
+        if (dashing) SmashAhead();
         Vector3 before = transform.position;
         _controller.Move(finalVelocity * Time.fixedDeltaTime);
+
+        // What the shove really did this step, so that the next one doesn't count it as walking. A wall ends it.
+        _shoved = Vector3.zero;
+        if (_shove != Vector3.zero){
+            Vector3 way = _shove.normalized;
+            float walk = Vector3.Dot(finalHorizontalVel, way), went = Vector3.Dot(_controller.velocity, way);
+            _shoved = way * Mathf.Clamp(went - walk, 0f, _shove.magnitude);
+            _shove = _shoved.magnitude < _shove.magnitude * 0.5f || _shove.magnitude < 0.2f ? Vector3.zero : _shove * Mathf.Exp(-ShoveFade * Time.fixedDeltaTime);
+        }
 
         // Dashing into something calms the dash effects down.
         if (dashing){
@@ -771,10 +825,29 @@ private void Move()
         }
     }
 
+    // Breaks whatever this dash is about to run into, while it's still far enough ahead to be seen.
+    private void SmashAhead(){
+        float left = dashDistance / Mathf.Max(0.01f, dashDuration) * Mathf.Max(0f, _dashTimer);
+        float radius = _controller.radius;
+        Vector3 from = transform.position + Vector3.up * (radius + 0.3f);
+        float reach = Mathf.Min(dashSmashReach, left + 0.1f);
+        // Anything that doesn't break shields what's behind it.
+        while (Physics.SphereCast(from, radius * 0.95f, _dashDirection, out RaycastHit hit, reach, environmentLayers, QueryTriggerInteraction.Ignore)
+            && hit.collider.GetComponentInParent<Breakable>() is Breakable { enabled: true } breakable)
+            Smash(breakable, left - hit.distance);
+    }
+
+    private void Smash(Breakable breakable, float dashLeft){
+        breakable.Break(_dashDirection, Mathf.Max(0f, dashLeft) + dashSmashThrow);
+        if (_smashedThisDash) return;
+        _smashedThisDash = true;
+        HitPause.Play(dashSmashPause);
+    }
+
     // Looks for a ledge in the direction the player is pushing: a wall close in front, with a flat top
     // within reach and room to stand on it. Works with any ground collider.
     private bool TryStartMantle(){
-        if (!allowMantle || Grounded || _isLockedInLaunch || _moveInput.sqrMagnitude < 0.01f) return false;
+        if (!allowMantle || Grounded || IsStuck || _isLockedInLaunch || _moveInput.sqrMagnitude < 0.01f) return false;
         if (_verticalVelocity > 5f) return false; // let a jump do its part first
 
         Vector3 push = (transform.right * _moveInput.x + transform.forward * _moveInput.y).normalized;
@@ -846,8 +919,34 @@ private void Move()
         lastGroundedTime = -99f;
         _verticalVelocity = Mathf.Sqrt(2f * lava.settings.bounceHeight * -Gravity * riseGravityMultiplier);
         lava.Splash(transform.position);
-        if (playerStats != null) playerStats.TakeDamage(lava.settings.damage, transform.position, Vector3.up, 0f);
+        if (playerStats != null) playerStats.TakeDamage(lava.settings.damage, Vector3.up, ScreenFeedback.Kind.Lava);
     }
+
+    /// <summary>Stuck for a moment, then slow and unable to dash until the time is up. The push spell breaks it.
+    /// Does nothing while frozen or shortly after.</summary>
+    public void Freeze(float seconds){
+        if (Time.time < _slowedUntil + freezeImmunity) return;
+        _stuckUntil = Time.time + Mathf.Min(frozenTime, seconds);
+        _slowedUntil = Time.time + seconds;
+        _isDashing = _dashRequested = false;
+        ScreenShake.Add(freezeShake);
+        ScreenFeedback.Freeze(seconds);
+    }
+
+    private void BreakIce(){
+        if (!IsFrozen) return;
+        _stuckUntil = _slowedUntil = Time.time;
+        ScreenFeedback.BreakIce();
+    }
+
+    /// <summary>Jolts the view the way a hit was going. Mostly a tilt, which doesn't spoil the player's aim.</summary>
+    public void KnockCamera(Vector3 direction, float strength){
+        Vector3 local = transform.InverseTransformDirection(direction.normalized);
+        _hurtKnock = new Vector2((local.z - Mathf.Abs(local.y)) * 0.5f, -local.x) * (hurtKnock * strength);
+    }
+
+    /// <param name="strength">0 to 1.</param>
+    public void ShakeFromHit(float strength) => ScreenShake.Add(hurtShake * strength);
 
     private void InitializeWeapons(){
         if (weapons.Count == 0) return;
@@ -935,6 +1034,8 @@ private void CameraRotation()
         float leanTime = _isDashing ? dashLeanInTime : dashLeanOutTime;
         _dashLean = Mathf.Lerp(_dashLean, _isDashing ? _dashLeanTarget * _dashMovement : 0f, 1f - Mathf.Exp(-Time.deltaTime / Mathf.Max(0.001f, leanTime)));
 
+        _hurtKnock *= Mathf.Exp(-Time.deltaTime / Mathf.Max(0.001f, hurtKnockTime));
+
         // 3. Chase the yaw/pitch targets with a short SmoothDamp instead of snapping straight
         // to them. A mouse only reports a new sample whenever its hardware polls (often
         // 125-1000Hz), which can be well below the render framerate - snapping only on the
@@ -952,71 +1053,20 @@ private void CameraRotation()
         if (CinemachineCameraTarget != null)
         {
             float dip = _isMantling ? Mathf.Sin(Mathf.Clamp01(_mantleTimer / _mantleTime) * Mathf.PI) * mantleDip : 0f;
-            CinemachineCameraTarget.localRotation = Quaternion.Euler(_smoothedPitch + dip, 0f, _currentStrafeTilt + _dashLean);
+            ScreenShake.Step(Time.deltaTime, out float shakeRoll, out Vector3 shakeNudge);
+            CinemachineCameraTarget.localRotation = Quaternion.Euler(_smoothedPitch + dip + _hurtKnock.x, 0f, _currentStrafeTilt + _dashLean + _hurtKnock.y + shakeRoll);
+            CinemachineCameraTarget.localPosition = _cameraRestPosition + shakeNudge;
         }
     }
 
 
 
     private void HandlePushback(){
-        // Check for attack input and if the cooldown has expired
-        if (_pushbackInput && _attackCooldownTimer <= 0){
-            // Consume the input
-            _input.kick = false;
-
-            // Trigger the cooldown
-            _attackCooldownTimer = attackCooldown;
-
-            // Perform the physics check for the pushback
-            PerformPushback();
-
-            // Play the shockwave, sized to match the actual AoE radius
-            if (pushbackShockwaveVisual != null){
-                pushbackShockwaveVisual.Play(kickRange, kickVisualDuration);
-            }
-        }
-    }
-
-
-    private void PerformPushback(){
-        Collider[] hits = Physics.OverlapSphere(transform.position, kickRange, _hittableMask, QueryTriggerInteraction.Ignore);
-
-        HashSet<IDamageable> damagedThisPushback = new HashSet<IDamageable>();
-        HashSet<Rigidbody> pushedThisPushback = new HashSet<Rigidbody>();
-        bool hitAnything = false;
-
-        foreach (Collider hit in hits){
-            // Direction straight away from the player - perpendicular to the tangent of the
-            // circle around the player, i.e. radial, not a swirl - blended with a fixed
-            // upward component so everything caught in the burst gets popped up a little on
-            // top of being pushed out. Same shape as the bulldozer's dashPlowForce/
-            // dashPlowUpwardForce split.
-            Vector3 toTarget = hit.transform.position - transform.position;
-            Vector3 flatDirection = new Vector3(toTarget.x, 0f, toTarget.z);
-            flatDirection = flatDirection.sqrMagnitude > 0.0001f ? flatDirection.normalized : transform.forward;
-
-            Vector3 pushVector = (flatDirection * kickForce) + (Vector3.up * kickUpwardForce);
-            Vector3 pushDirection = pushVector.normalized;
-            float pushForceMagnitude = pushVector.magnitude;
-
-            IDamageable damageable = hit.GetComponentInParent<IDamageable>();
-            if (damageable != null && damagedThisPushback.Add(damageable)){
-                damageable.TakeDamage(kickDamage, hit.ClosestPoint(transform.position), pushDirection, pushForceMagnitude);
-                hitAnything = true;
-            }
-
-            // Generic physics push for any other non-kinematic rigidbody caught in range
-            // (props, etc.) - separate from the IDamageable path above, since enemies stay
-            // kinematic while alive and take their knockback through TakeDamage instead.
-            Rigidbody rb = hit.attachedRigidbody;
-            if (rb != null && !rb.isKinematic && pushedThisPushback.Add(rb)){
-                rb.AddForce(pushVector, ForceMode.Impulse);
-            }
-        }
-
-        if (hitAnything && hitClips.Length > 0 && attackAudioSource != null){
-            attackAudioSource.PlayOneShot(hitClips[Random.Range(0, hitClips.Length)]);
-        }
+        if (!_pushbackInput || !PushWave.TryCast(transform.position)) return;
+        _input.kick = false;
+        BreakIce();
+        KnockCamera(-transform.forward, pushRecoil);
+        ScreenShake.Add(pushShake);
     }
 
     public bool IsEnvironmentLayer(int layer){
@@ -1178,16 +1228,6 @@ private void CameraRotation()
         Gizmos.DrawSphere(transform.position + Vector3.up * GroundedOffset, GroundedRadius);
     }
 
-    private void OnDrawGizmos(){
-        // We only want to draw this while the game is running (_hittableMask isn't set up yet
-        // in Edit mode - it's assigned in Awake).
-        if (!Application.isPlaying) return;
-
-        // --- Draw the pushback's AoE radius, centered on the player ---
-        bool wouldHitSomething = Physics.CheckSphere(transform.position, kickRange, _hittableMask, QueryTriggerInteraction.Ignore);
-        Gizmos.color = wouldHitSomething ? Color.green : Color.red;
-        Gizmos.DrawWireSphere(transform.position, kickRange);
-    }
 
 
 

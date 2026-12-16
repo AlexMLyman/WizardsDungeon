@@ -53,14 +53,16 @@ public class VoxelLevelEditor : Editor
 
         EditorGUILayout.Space();
         EditorGUILayout.LabelField(
-            $"Blocks: {lb.BlockCount}   ·   Overrides: {lb.OverrideCount}   ·   Rotations: {lb.RotationCount}   ·   Ramps: {lb.RampCount}",
+            $"Blocks: {lb.BlockCount}   ·   Overrides: {lb.OverrideCount}   ·   Rotations: {lb.RotationCount}   ·   Painted walls: {lb.PaintedWallCount}   ·   Ramps: {lb.RampCount}",
             EditorStyles.miniBoldLabel);
 
         EditorGUILayout.Space();
         if (GUILayout.Button("Start Painting (Scene view)", GUILayout.Height(28)))
             ToolManager.SetActiveTool<VoxelPaintTool>();
+        if (GUILayout.Button("Paint Walls: windows, gates, pillars"))
+            EditorApplication.ExecuteMenuItem("Tools/Paint Walls");
         EditorGUILayout.HelpBox(
-            "F cycles Block / Face / Ramp · X erase/clear · Shift = opposite · [ ] layer · , . cycle.\n" +
+            "F cycles Block / Face / Ramp / Wall · X erase/clear · Shift = opposite · [ ] layer · , . cycle.\n" +
             "Ramp mode lays a 2-long wedge (~27 degrees, 2:1) climbing the current direction; R rotates it. " +
             "Ramps use the current block's materials and get convex mesh colliders on Bake.",
             MessageType.None);

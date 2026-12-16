@@ -54,12 +54,18 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     [SerializeField, HideInInspector] private List<Voxel> saved = new List<Voxel>();
     [SerializeField, HideInInspector] private List<FaceOverride> savedOverrides = new List<FaceOverride>();
     [SerializeField, HideInInspector] private List<FaceRot> savedRotations = new List<FaceRot>();
+    [Serializable] private struct PaintedWall { public Vector3Int cell; public int face; public int row; }
+    [SerializeField, HideInInspector] private List<PaintedWall> savedWalls = new List<PaintedWall>();
+    [Serializable] private struct WallStyleArea { public RectInt cells; public int style; public Vector3Int windowsFace; }
+    [SerializeField, HideInInspector] private List<WallStyleArea> wallStyleAreas = new List<WallStyleArea>();
+    [SerializeField, HideInInspector] private int surfaceSheetRows; // TileTheme.SheetRows when the surface was built
     [SerializeField, HideInInspector] private List<RampCell> savedRamps = new List<RampCell>();
 
     // ---- working stores ----
     private Dictionary<Vector3Int, int> map = new Dictionary<Vector3Int, int>();
     private Dictionary<(Vector3Int, int), Material> overrides = new Dictionary<(Vector3Int, int), Material>();
     private Dictionary<(Vector3Int, int), int> rotations = new Dictionary<(Vector3Int, int), int>();
+    private Dictionary<(Vector3Int, int), int> paintedWalls = new Dictionary<(Vector3Int, int), int>(); // wall sheet rows
     private Dictionary<Vector3Int, (int block, int dir)> ramps = new Dictionary<Vector3Int, (int block, int dir)>();
 
     public const string SurfaceName = "[Surface]";
@@ -89,6 +95,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     public int BlockCount => map.Count;
     public int OverrideCount => overrides.Count;
     public int RotationCount => rotations.Count;
+    public int PaintedWallCount => paintedWalls.Count;
     public int RampCount => ramps.Count;
     public bool IsBaked => transform.Find(CollidersName) != null;
 
@@ -105,6 +112,10 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         foreach (var kv in rotations)
             savedRotations.Add(new FaceRot { cell = kv.Key.Item1, face = kv.Key.Item2, rot = kv.Value });
 
+        savedWalls.Clear();
+        foreach (var kv in paintedWalls)
+            savedWalls.Add(new PaintedWall { cell = kv.Key.Item1, face = kv.Key.Item2, row = kv.Value });
+
         savedRamps.Clear();
         foreach (var kv in ramps)
             savedRamps.Add(new RampCell { cell = kv.Key, block = kv.Value.block, dir = kv.Value.dir });
@@ -120,6 +131,9 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
 
         rotations = new Dictionary<(Vector3Int, int), int>(savedRotations.Count);
         foreach (var o in savedRotations) rotations[(o.cell, o.face)] = o.rot;
+
+        paintedWalls = new Dictionary<(Vector3Int, int), int>(savedWalls.Count);
+        foreach (var o in savedWalls) paintedWalls[(o.cell, o.face)] = o.row;
 
         ramps = new Dictionary<Vector3Int, (int block, int dir)>(savedRamps.Count);
         foreach (var o in savedRamps) ramps[o.cell] = (o.block, o.dir);
@@ -148,11 +162,11 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     public bool RemoveBlock(Vector3Int p)
     {
         if (!map.Remove(p)) return false;
-        for (int f = 0; f < 6; f++) { overrides.Remove((p, f)); rotations.Remove((p, f)); } // prune this cell's face data
+        for (int f = 0; f < 6; f++) { overrides.Remove((p, f)); rotations.Remove((p, f)); paintedWalls.Remove((p, f)); } // prune this cell's face data
         return true;
     }
 
-    public void ClearBlocks() { map.Clear(); overrides.Clear(); rotations.Clear(); ramps.Clear(); }
+    public void ClearBlocks() { map.Clear(); overrides.Clear(); rotations.Clear(); ramps.Clear(); wallStyleAreas.Clear(); paintedWalls.Clear(); }
 
     // =====================================================================
     //  Face-material overrides
@@ -188,6 +202,125 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     // Advance a face by one quarter turn (90 degrees).
     public bool RotateFace(Vector3Int cell, int face) => SetFaceRotation(cell, face, GetFaceRotation(cell, face) + 1);
 
+    // ---- painted wall pieces ----
+    // Each painted face keeps the row of the wall sheet it shows, without the brick version. Row 0 is plain
+    // brick, which is how an automatic window or pillar is erased.
+
+    /// <summary>True for an exposed wall whose art comes from a wall sheet.</summary>
+    public bool CanPaintWall(Vector3Int p, int face)
+    {
+        if (face < 0 || Dirs[face].y != 0 || palette == null || !map.TryGetValue(p, out var b) || map.ContainsKey(p + Dirs[face])) return false;
+        TileTheme theme = palette.Get(b)?.theme;
+        return theme != null && theme.wallSheet != null;
+    }
+
+    /// <summary>The blocks a piece would cover if it were put on this one. Empty if it doesn't fit.</summary>
+    public List<Vector3Int> WallPieceCells(Vector3Int p, int face, int blocksHigh)
+    {
+        var cells = new List<Vector3Int>();
+        if (!CanPaintWall(p, face)) return cells;
+        if (blocksHigh == 2)
+        {
+            if (!CanPaintWall(p + Vector3Int.up, face)) p += Vector3Int.down; // at the top of the wall
+            if (!CanPaintWall(p, face)) return cells;
+        }
+        for (int i = 0; i < blocksHigh; i++) cells.Add(p + Vector3Int.up * i);
+        return cells;
+    }
+
+    /// <summary>
+    /// The nearest place for a small piece to a point on a wall: in the middle of a block, or centred on
+    /// the line between two. Changes the piece to its between-blocks version, and the block to the lower
+    /// of the two, when that's nearer.
+    /// </summary>
+    /// <param name="height">How far up the wall the point is, in blocks.</param>
+    public void SnapWallPiece(ref Vector3Int p, int face, ref TileTheme.WallPiece piece, float height)
+    {
+        TileTheme.WallPiece between = TileTheme.BetweenBlocks(piece);
+        if (between == TileTheme.WallPiece.None) return;
+        float inBlock = height - p.y;
+        Vector3Int lower = inBlock < 0.25f ? p + Vector3Int.down : p;
+        if ((inBlock >= 0.25f && inBlock < 0.75f) || !CanPaintWall(lower, face) || !CanPaintWall(lower + Vector3Int.up, face)) return;
+        p = lower;
+        piece = between;
+    }
+
+    /// <summary>The whole height of wall at this block, for a pillar.</summary>
+    public List<Vector3Int> WallColumn(Vector3Int p, int face)
+    {
+        var cells = new List<Vector3Int>();
+        if (!CanPaintWall(p, face)) return cells;
+        while (CanPaintWall(p + Vector3Int.down, face)) p += Vector3Int.down;
+        for (; CanPaintWall(p, face); p += Vector3Int.up) cells.Add(p);
+        return cells;
+    }
+
+    /// <summary>The blocks of whatever is on this wall now, so that a window is erased whole.</summary>
+    public List<Vector3Int> WallPieceOn(Vector3Int p, int face)
+    {
+        var cells = new List<Vector3Int>();
+        if (!CanPaintWall(p, face)) return cells;
+        int row = WallRow(p, face);
+        if (TileTheme.IsPillarRow(row))
+            return WallColumn(p, face).FindAll(c => TileTheme.IsPillarRow(WallRow(c, face)));
+        cells.Add(p);
+        if (TileTheme.IsTwoBlockRow(row, out int part))
+        {
+            Vector3Int other = p + (part == 0 ? Vector3Int.up : Vector3Int.down);
+            if (CanPaintWall(other, face) && WallRow(other, face) == row + (part == 0 ? TileTheme.BrickCycle : -TileTheme.BrickCycle)) cells.Add(other);
+        }
+        return cells;
+    }
+
+    /// <summary>Puts a piece on a wall, replacing what was there. WallPiece.None leaves plain brick.</summary>
+    public bool PaintWall(Vector3Int p, int face, TileTheme.WallPiece piece)
+    {
+        List<Vector3Int> cells = piece == TileTheme.WallPiece.None ? WallPieceOn(p, face) : WallPieceCells(p, face, TileTheme.BlocksHigh(piece));
+        for (int i = 0; i < cells.Count; i++)
+        {
+            foreach (var old in WallPieceOn(cells[i], face)) PaintWallRow(old, face, 0);
+        }
+        for (int i = 0; i < cells.Count && piece != TileTheme.WallPiece.None; i++)
+            PaintWallRow(cells[i], face, (int)piece + i * TileTheme.BrickCycle);
+        return cells.Count > 0;
+    }
+
+    public bool PaintPillar(Vector3Int p, int face)
+    {
+        List<Vector3Int> cells = WallColumn(p, face);
+        for (int i = 0; i < cells.Count; i++) PaintWallRow(cells[i], face, TileTheme.PillarRow(i, cells.Count));
+        return cells.Count > 0;
+    }
+
+    /// <summary>Takes the paint off a wall, so it goes back to what the rules put there.</summary>
+    public bool ResetWall(Vector3Int p, int face)
+    {
+        List<Vector3Int> cells = WallPieceOn(p, face);
+        bool changed = false;
+        foreach (var c in cells) changed |= paintedWalls.Remove((c, face));
+        // Whatever comes back has to come back whole.
+        foreach (var c in cells)
+        {
+            if (TileTheme.IsTwoBlockRow(WallRow(c, face), out int part))
+                changed |= paintedWalls.Remove((c + (part == 0 ? Vector3Int.up : Vector3Int.down), face));
+            else if (TileTheme.IsPillarRow(WallRow(c, face)))
+                foreach (var other in WallColumn(c, face)) changed |= paintedWalls.Remove((other, face));
+        }
+        return changed;
+    }
+
+    private void PaintWallRow(Vector3Int p, int face, int row)
+    {
+        overrides.Remove((p, face)); // a painted material would hide it
+        rotations.Remove((p, face));
+        paintedWalls[(p, face)] = row;
+    }
+
+    // The sheet row a wall shows now, painted or automatic, without the brick version.
+    private int WallRow(Vector3Int p, int face)
+        => paintedWalls.TryGetValue((p, face), out int row) ? row
+            : AutoWallRow(palette.Get(map[p]).theme, p, Dirs[face]) - TileTheme.BrickVersion(p.y);
+
     // ---- ramps (wedge, 2-cell run / 1-cell rise) keyed by their low anchor cell ----
     public bool HasRamp(Vector3Int a) => ramps.ContainsKey(a);
     public int RampDirOf(Vector3Int a) => ramps.TryGetValue(a, out var r) ? r.dir : -1;
@@ -218,9 +351,27 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     //  Surface build (live preview / edit view)
     // =====================================================================
 
+    /// <summary>
+    /// True if the wall sheet has changed size since the surface was built, which makes every wall show
+    /// the wrong tile until it's rebuilt.
+    /// </summary>
+    public bool SurfaceIsOutdated()
+    {
+        Transform surface = transform.Find(SurfaceName);
+        if (surface == null || palette == null || surfaceSheetRows == TileTheme.SheetRows) return false;
+        foreach (var r in surface.GetComponentsInChildren<MeshRenderer>(true))
+            for (int i = 0; i < palette.Count; i++)
+            {
+                TileTheme theme = palette.Get(i)?.theme;
+                if (theme != null && theme.wallSheet != null && r.sharedMaterial == theme.wallSheet) return true;
+            }
+        return false;
+    }
+
     public void RebuildSurface()
     {
         var parent = GetOrClear(SurfaceName);
+        surfaceSheetRows = TileTheme.SheetRows;
         if (palette == null) return;
 
         var batches = new Dictionary<Material, MeshBatch>();
@@ -252,7 +403,9 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
                     else if (bt.theme != null && bt.theme.wallSheet != null)
                     {
                         mat = bt.theme.wallSheet;
-                        uv = AutoWall(bt.theme, p, d);
+                        int row = paintedWalls.TryGetValue((p, fi), out int painted)
+                            ? painted + TileTheme.BrickVersion(p.y) : AutoWallRow(bt.theme, p, d);
+                        uv = new Rect(0f, row / (float)TileTheme.SheetRows + UvInset, 1f, 1f / TileTheme.SheetRows - 2f * UvInset);
                     }
                     if (mat == null) mat = FaceMaterial(bt, d);
                 }
@@ -455,33 +608,86 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
 
     // ---- automatic walls ----
 
-    private Rect AutoWall(TileTheme theme, Vector3Int p, Vector3Int d)
+    // Which row of the wall sheet the rules pick.
+    private int AutoWallRow(TileTheme theme, Vector3Int p, Vector3Int d)
     {
         // Same "right" as AddFace uses for the texture.
         Vector3Int right = Vector3Int.RoundToInt(Vector3.Cross(Vector3.up, d));
         int row = CountFaces(p, d, Vector3Int.down);
         int height = row + 1 + CountFaces(p, d, Vector3Int.up);
-
-        var feature = TileTheme.WallFeature.Bricks;
-        // Measured along the bottom of the wall, so every block in a column agrees even where
-        // the room changes height. Skipped for low ledges and for the wall over a doorway.
         Vector3Int foot = p + Vector3Int.down * row;
-        bool onFloor = map.ContainsKey(foot + Vector3Int.down);
-        bool reachesCeiling = map.ContainsKey(foot + Vector3Int.up * height);
-        bool behindRamp = false; // the ramp would cut a pillar or window in half
-        for (int y = 0; y < height; y++) behindRamp |= RampFills(foot + Vector3Int.up * y + d, out _, out _);
-        if (!behindRamp && (height > 1 || (onFloor && reachesCeiling)))
-        {
-            int before = CountFaces(foot, d, -right), after = CountFaces(foot, d, right);
-            // No block past the end means a doorway or outside corner, not a room corner.
-            bool openStart = !map.ContainsKey(foot - right * (before + 1));
-            bool openEnd = !map.ContainsKey(foot + right * (after + 1));
-            feature = theme.Feature(before, before + 1 + after, openStart, openEnd);
-            if (height == 1 && feature == TileTheme.WallFeature.Pillar) feature = TileTheme.WallFeature.Bricks;
-        }
+        var feature = WallFeatureAt(theme, foot, height, d, right);
+        var piece = WallPieceAt(theme, p, d, height, out int pieceRow);        return theme.WallTile(feature, piece, pieceRow, p.y, row, height);
+    }
 
-        const float h = 1f / TileTheme.SheetRows;
-        return new Rect(0f, theme.WallTile(feature, p.y, row, height) * h + UvInset, 1f, h - 2f * UvInset);
+    // Worked out along the bottom of the wall, so every block in a column agrees even where the room
+    // changes height.
+    private TileTheme.WallFeature WallFeatureAt(TileTheme theme, Vector3Int foot, int height, Vector3Int d, Vector3Int right)
+    {
+        if (!map.ContainsKey(foot + Vector3Int.down)) return TileTheme.WallFeature.Bricks; // over a doorway
+
+        for (int y = 0; y < height; y++) // a ramp would cut a pillar or window in half
+            if (RampFills(foot + Vector3Int.up * y + d, out _, out _)) return TileTheme.WallFeature.Bricks;
+
+        int before = CountColumns(foot, d, -right), after = CountColumns(foot, d, right), length = before + 1 + after;
+        if (height == 1 && !map.ContainsKey(foot + Vector3Int.up)) return TileTheme.WallFeature.Bricks; // a low ledge
+
+        // No block past the end means a doorway or outside corner, not a room corner.
+        bool openStart = !map.ContainsKey(foot - right * (before + 1));
+        bool openEnd = !map.ContainsKey(foot + right * (after + 1));
+        var feature = theme.Feature(before, length, openStart, openEnd);
+        return height == 1 && feature == TileTheme.WallFeature.Pillar ? TileTheme.WallFeature.Bricks : feature;
+    }
+
+    // How many more wall columns continue from this one with their feet at the same height.
+    private int CountColumns(Vector3Int foot, Vector3Int d, Vector3Int step)
+    {
+        int block = map[foot], n = 0;
+        for (Vector3Int q = foot + step; map.TryGetValue(q, out var b) && b == block && !map.ContainsKey(q + d); q += step, n++)
+        {
+            Vector3Int below = q + Vector3Int.down;
+            if (!map.TryGetValue(below, out var under) || (under == block && !map.ContainsKey(below + d))) break;
+        }
+        return n;
+    }
+
+    /// <summary>
+    /// True if the wall standing on block p's floor, seen from the open cell d away, has a window or gate
+    /// where a torch would go.
+    /// </summary>
+    public bool HasLowWallPiece(Vector3Int p, Vector3Int d)
+    {
+        TileTheme theme = palette != null && map.TryGetValue(p, out var b) ? palette.Get(b)?.theme : null;
+        if (theme == null || d.y != 0 || map.ContainsKey(p + d) || CountFaces(p, d, Vector3Int.down) != 0) return false;
+        int height = 1 + CountFaces(p, d, Vector3Int.up);
+        return WallPieceAt(theme, p, d, height, out int row) != TileTheme.WallPiece.None && row == 0
+            && WallFeatureAt(theme, p, height, d, Vector3Int.RoundToInt(Vector3.Cross(Vector3.up, d))) == TileTheme.WallFeature.Centre;
+    }
+
+    /// <summary>
+    /// Gives a rectangle of open cells one of the theme's wall styles. Windows go on the outer wall that
+    /// faces the given way, and gates or drains on the one opposite.
+    /// </summary>
+    public void SetWallStyle(RectInt cells, int style, Vector3Int windowsFace)
+        => wallStyleAreas.Add(new WallStyleArea { cells = cells, style = style, windowsFace = windowsFace });
+
+    // What the room's style puts in the middle of each bay of this wall, and which row it starts on.
+    private TileTheme.WallPiece WallPieceAt(TileTheme theme, Vector3Int p, Vector3Int d, int height, out int row)
+    {
+        row = 0;
+        Vector3Int open = p + d;
+        foreach (var area in wallStyleAreas)
+        {
+            if (!area.cells.Contains(new Vector2Int(open.x, open.z))) continue;
+            // Only the room's outer walls, not pillars or corners standing inside it.
+            if (area.style >= theme.wallStyles.Count || area.cells.Contains(new Vector2Int(p.x, p.z))) break;
+            TileTheme.WallStyle style = theme.wallStyles[area.style];
+            if (d == -area.windowsFace) return style.atFloor;
+            if (d != area.windowsFace || height < TileTheme.BlocksHigh(style.window)) break;
+            if (style.highWindows) row = height - TileTheme.BlocksHigh(style.window);
+            return style.window;
+        }
+        return TileTheme.WallPiece.None;
     }
 
     // Black lines where a wall ends: along its top and down its corners, but never across the middle.

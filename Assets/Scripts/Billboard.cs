@@ -17,12 +17,25 @@ public class Billboard : MonoBehaviour
     private float _lean, _rollTo, _leanTo, _settle;
 
     private EnemyBrain _brain;
+    private EnemyLook _look;
+
+    /// <summary>How far it's leaning because of walking or its weapon, in degrees. Not while it's thrown or dead.</summary>
+    public float Lean
+    {
+        get
+        {
+            if (_brain == null || !_brain.enabled) return 0f;
+            float lean = _brain.Tip != 0f ? _brain.Tip : _brain.IsMoving ? _brain.Sway * waddleAngle : 0f;
+            return _look != null ? _look.LimitLean(lean) : lean;
+        }
+    }
 
     void Start()
     {
         // Cache the camera so we aren't searching for it every frame
         _mainCamera = Camera.main;
         _brain = GetComponentInParent<EnemyBrain>();
+        _look = GetComponentInParent<EnemyLook>();
     }
 
     // CinemachineBrain moves the actual camera in its own LateUpdate, which Unity runs after
@@ -88,11 +101,7 @@ public class Billboard : MonoBehaviour
         float settled = 1f - Mathf.Exp(-_settle * Time.deltaTime);
         Roll = Mathf.Lerp(Roll, _rollTo, settled);
         _lean = Mathf.Lerp(_lean, _leanTo, settled);
-        float waddleZ = 0f;
-        if (_brain != null && _brain.enabled && _brain.IsMoving)
-        {
-            waddleZ = Mathf.Sin(_brain.WalkPhase) * waddleAngle;
-        }
+        float waddleZ = Lean;
 
         transform.rotation = facingRotation * Quaternion.Euler(_lean, 0f, waddleZ + Roll);
     }

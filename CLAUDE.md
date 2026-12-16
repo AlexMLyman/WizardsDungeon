@@ -10,6 +10,7 @@ Read the relevant part before changing a system. Update them when behavior or de
 - `Assets/Scripts/PROJECT_NOTES.md`: gameplay code, design decisions and their reasons, resolved bugs, working style. Long (~1,200 lines), so search its `##` headings first.
 - `Assets/level_editor_notes.md`: level-building tools and the roadmap for procedural generation, rooms, keys/locks and autotiling. Sections 3-10 are plans, not existing features.
 - `Assets/LevelBuilder/README.md`: how to use the text-map level builder.
+- `Assets/VoxelEditor/PAINTING_WALLS.md`: how to paint windows, gates and pillars onto walls by hand.
 
 The notes can be stale; check them against the code.
 
@@ -25,14 +26,14 @@ The notes can be stale; check them against the code.
 
 ## Design decisions
 
-- Anything the player can interact with is in color. Off-white on black means it can't be interacted with.
+- Anything the player can interact with is in color. Off-white on black means it can't be interacted with. An enemy's color always means something (a zombie's skin shows how tough it is).
 - Fully unlit: no `Light` components.
 - 1-bit environment tiles use the `Custom/EnvironmentTile` shader; `EnvironmentPalette` sets their shared color.
 - WebGL uses the `Mobile` quality level on purpose.
 - Infinite ammo. Mana is the resource, intended for special attacks that aren't built yet.
 - Enemy behavior is one state machine per enemy (`EnemyBrain`: one enum, one switch). No NavMesh: enemies walk using `LevelNav`, read from the voxel grid.
 - Lava is a block type (a `BlockPalette` entry with a `LavaSettings`), not a separate object placed in the scene.
-- `Phantom` is the only enemy being implemented. `Goblin` and `Devil`, mentioned in the notes, are out of scope and no longer in `Starter.unity`.
+- Enemies so far: `Phantom` (shoots), `Zombie` (walks up and swings, comes apart when killed), `GoblinKnife` (zigzags, leaps and hops back), `GoblinClub` (slams, knocks the player back) and `GoblinMage` (keeps away, throws three fireballs). The old `Goblin` and `Devil`, mentioned in the notes, are out of scope and no longer in `Starter.unity`.
 
 ## Working in this project
 

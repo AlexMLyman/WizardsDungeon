@@ -28,6 +28,9 @@ public class LevelGeneratorEditor : Editor
 
     private static void Run(LevelGenerator generator, int seed)
     {
+        int painted = generator.GetComponent<VoxelLevel>().PaintedWallCount;
+        if (painted > 0 && !EditorUtility.DisplayDialog("Replace painted walls?",
+                $"This level has walls painted by hand ({painted} blocks). Generating removes them. This can be undone.", "Generate", "Cancel")) return;
         Undo.RegisterFullObjectHierarchyUndo(generator.gameObject, "Generate Level");
         var player = GameObject.FindGameObjectWithTag("Player");
         if (player != null) Undo.RecordObject(player.transform, "Generate Level");

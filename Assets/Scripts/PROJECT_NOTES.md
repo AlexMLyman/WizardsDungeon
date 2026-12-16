@@ -44,7 +44,7 @@ Renderer: **URP** (confirmed via `ProjectSettings/GraphicsSettings.asset`).
   ranged-enemy pass gave them one, see "Ranged enemy attack" below; exposes `IsDashInvulnerable`
   now so `PlayerStats` can read it), a "bulldozer" push-physics system for
   walking into/dashing through enemies, strafe camera tilt, sprint/dash/zoom FOV blending,
-  a pushback AoE attack (OverlapSphere-based - see "Kick reworked into an AoE pushback" below),
+  a pushback AoE attack (OverlapSphere-based - see "Push spell" below),
   weapon switching, and per-frame ties into
   `Weapon.Tick()`. Weapon switching (`SwitchWeaponCoroutine`) no longer dips a shared
   `weaponHolder` transform off/on screen and swaps the active `GameObject` at the bottom of
@@ -244,7 +244,7 @@ Renderer: **URP** (confirmed via `ProjectSettings/GraphicsSettings.asset`).
   entirely** (field + `Block()` callback, explicit user call - no plans for a block mechanic),
   **`spin` given a real job** - see `FirstPersonController.HandleSpin()` below.
 - **`IDamageable.cs`** — interface, implemented by `PlayerStats` and `Enemy`. `IKickable.cs` is
-  **deleted** — see "Kick reworked into an AoE pushback" below; this game has no scripted
+  **deleted** — see "Push spell" below; this game has no scripted
   "kickable" environment objects, deliberately, so the interface had no reason to exist once
   the kick attack itself stopped being an aimed single-target interaction.
 - **`DestroyAfterTime.cs`** — small utility, attach + set `Lifetime`, self-destructs.
@@ -732,13 +732,12 @@ layouts and heights followed after the first playtest.
   of a three-cell pool; running straight across one costs three. Falling in next to the edge while pushing
   towards it mantles out unhurt.
 - **Enemies** treat lava as a wall when walking (`LevelNav`), so they never walk in. If the player is across
-  it they gather on the near side. One pushed in dies and counts as a kill; the kick is strong enough to do it.
+  it they gather on the near side. One pushed in dies and counts as a kill; the push spell is strong enough to do it.
   Bodies that land in lava sink (`Enemy.Sink`).
-- The kick pushes a living enemy twice: through `TakeDamage`, and by adding `kickForce` straight to its
-  Rigidbody, which `TakeDamage` has just made non-kinematic. The second is nearly all of it, so
-  `hitForceMultiplier` hardly affects the kick.
 - **Look:** `Custom/Lava` slides two copies of a noise texture past each other a whole pixel at a time and
-  splits the sum into four flat colors. Too much black crust reads as safe floor.
+  splits the sum into four colors, dithered into each other (the user chose this over flat patches, 2026-12-15). The dots are `DITHER_DOT` in
+  `Dither.hlsl`, shared with the push ring and the same size as the fight gate's; use it for any new dithered effect in the
+  world. They give way to hard edges far away so they don't flicker. Too much black crust reads as safe floor.
 - Coyote time: `lastGroundedTime` was never set, so it did nothing until 2026-12-15. It now counts for 0.15 s
   after stepping off a ledge, and never after a jump, launch or lava bounce, so it can't give a double jump.
 
@@ -751,7 +750,7 @@ layouts and heights followed after the first playtest.
   key, early enough to run straight through. Without one it rattles and shows a key. The key is used up.
 - **Keys** are a `Pickup` with `isKey` on. `PlayerStats` counts them, `PlayerStatsHUD` shows an icon at the
   top right (wired up in `Generated` only), and they don't carry over to the next level.
-- **`LockedRoom`** sits on a `Room` (prefab `FightGate`: red bars with a skull). The way in stands open and the
+- **`LockedRoom`** sits on a `Room` (prefab `FightGate`: a red wall of magic, shader `MagicBarrier`, that breaks up when it opens; untick `Magic` on its `Door` for the sliding red bars, `Sprites/doors/fight_gate.png`). The way in stands open and the
   other gates start shut. Once the player is inside they all shut, the room's enemies wake, and any that
   wandered off teleport back. With two or fewer left, if the player sees none of them for 5 seconds they
   teleport to about 8 m away. Gates open 0.6 s after the last kill.
@@ -759,6 +758,130 @@ layouts and heights followed after the first playtest.
   door only goes where there's no way round it, with the key on the near side, preferably in a side room or
   somewhere that takes a jump. A doorway never gets two doors, and a locked room never touches the key door.
 - The door art in `Assets/Sprites/doors` is cut from or drawn to match 32 Rogues.
+
+## Food and the antidote (2026-12-16)
+
+- `Cheese`, `Bread`, `Tomato` and `Antidote` in `Assets/Prefabs` are copies of `HealthPotion` with another sprite, and are in the
+  Dressing tool with it. `Pickup` has `curesPoison` and `poisonImmunity`, which call `PlayerStats.CurePoison`.
+- The antidote is left on the ground at full health unless the player is poisoned, like other pickups that would do nothing.
+- Barrels drop something half the time: 60% coins, 30% food, 10% a health potion (it was 25%, before the potion went from 10
+  health to 25). Pots drop something 35% of the time: two thirds coins, one third food.
+- The health potions in `Starter` and `LevelLook` are loose copies, not linked to the prefab. Change them by hand.
+
+## Breakable barrel, pot and chest (2026-12-15, first version)
+
+Prefabs `Barrel`, `Pot` and `Chest` in `Assets/Prefabs/Props`, placed by hand from `Tools > Dressing`. The generator doesn't
+use them yet.
+
+- **`Breakable`** (barrel, pot) smashes on any hit: shots, the push spell and enemy shots through `IDamageable`, a dash through
+  `FirstPersonController.OnControllerColliderHit`, and a thrown body through `Enemy.RecordContact`. The body flies on,
+  because one resting on a barrel would be left in the air when it broke.
+- **Dashing into one** breaks it up to 3 m ahead (`dashSmashReach`), throws the pieces and loot past the end of the dash,
+  and almost stops the game for 0.06 s (`HitPause`, first barrel of a dash only). Breaking on contact happened behind the
+  camera within three frames, which the user found "supremely unsatisfying".
+- **`Chest`** opens once when the player comes near and throws out everything in `contents`. It also has a `Breakable`,
+  which stays off until the last of the loot is out: closed chests can't be broken, open ones can. Loot goes to the player's left
+  and right: thrown straight ahead, it filled the screen.
+- **`LootToss`** throws a pickup in an arc, stops at walls and avoids lava. **`SpritePieces`** cuts a sprite into 12 pieces
+  that fly apart. Neither uses physics bodies.
+- The solid colliders are on the `Environment` layer, so props can be stood on and block enemies' shots and sight.
+  **`LevelNav` doesn't know about them**: enemies walk through, so keep props near walls.
+
+## Floatier jumps (2026-12-16)
+
+`Gravity` went from -35 to -24 in all three scenes because the user wanted floatier jumps. The height is the same (2.35 m), since the launch
+speed is worked out from `Gravity`, but a jump lasts 0.73 s instead of 0.60 s, so it also goes about a fifth further.
+
+## Getting hurt, stuffing and wall splats (2026-12-15)
+
+- **`ScreenFeedback`**: dithered colored edges that say what just happened. `PlayerStats` loads it from
+  `Assets/Resources/ScreenFeedback.prefab`, so scenes don't contain it; tune the looks on that prefab. `Hit` is red.
+  An arc around the crosshair points at the attacker, and keeps doing so as the player turns; a short streak from the screen
+  edge does too (`showArc`, `showSlash`; the user likes the arc and had the streak turned off). `Lava` is flames along the bottom.
+  The user chose: hit edges hold still but pulse in and back out (`pulses`); only lava, and later poison, ripple. Straight edges
+  use three steps (solid, checker, dots), because the ordered dither the flames use makes S shapes in such a thin band.
+  Rows and columns of pixels are both odd numbers so that opposite edges match exactly. Keep `_Rows` odd.
+  The first arc and slash were too big, heavy and long-lasting for the user; they were cut to about half (2026-12-15).
+  It sits under the HUD (canvas order -1). The middle of the screen is kept clear on purpose.
+- **Poison**: `PlayerStats.Poison(damage, seconds)` hurts at once and then every second, and leaves at least 1 health. A dash dodges
+  getting poisoned, not the damage after that. It doesn't knock the camera. The look is `ScreenPoison.shader`, with its settings
+  under Poison on the `ScreenFeedback` prefab: it stays while poisoned and surges at each hurt. The user chose it over an even haze and a
+  slime line, and wants wide, slow waves rather than peaks. The dark layer has a hole in every fourth dot
+  (`poisonSolid` 0.75): solid was too strong, and a checkerboard (0.5) too weak. Don't make it thinner: at this width it and a hit's red edges show together, which the user likes. The dying edges (`Heartbeat`) are drawn over it. **P poisons and O freezes the player, in the editor only**; remove that `Update`
+  from `PlayerStats` once an enemy does it.
+- **Ice**: `PlayerStats.Freeze(seconds)` calls `FirstPersonController.Freeze` (settings under Frozen on the player), which shows `ScreenIce.shader`.
+  Solid first, then slow: `Heaviness` goes from 1 to 0 over the thaw and scales speed, acceleration, jump height, and the bob and drag
+  in `UIWeaponBob`. Only lowering the top speed didn't feel frozen. Dashing is off on purpose; a push calls `BreakIce`.
+  In the air the player keeps gliding instead of stopping dead.
+  The user tried snowflakes in the corners and chose shards only; full-length shards were too extreme.
+- **Tints**: poison (`poisonTint`), ice (`iceTint`, `iceColorLoss`) and low health are multiplied together and drawn in one `ScreenDullPass`.
+- **Low health** (from 25% down): `lowHealthLook` on the same prefab picks the look. The user chose `Both`: `Heartbeat`, thin
+  dark red edges that beat, and a `Dull` that is barely there at 25 health (19% of the color gone) and grows to 70% when
+  almost dead. `dullTint` and `dullColorLoss` are the look at 0 health; `dullAmount.x` is the share of it at 25. A strong
+  `Dull` from the start was too much for the user. `Dull` is `ScreenDullPass`, a full-screen pass that adds itself after the weapon camera
+  only while it shows, so scenes and renderer assets hold nothing. The HUD and hit edges are overlays, so they keep their color.
+- Being hurt also knocks the camera (`FirstPersonController.KnockCamera`: mostly a tilt, so aim isn't spoiled) and shakes the
+  health number white (`PlayerStatsHUD`).
+- **Stuffing** (`Enemy`): each enemy has two colors and a `stuffingBurst` prefab for what comes out when it dies and when it
+  hits a wall. The Phantom uses `WispBurst` (purple mist that rises). The user found heavy specks (`StuffingBurst`) wrong
+  for it, but maybe right for another enemy. No red blood: the user wants that on a few enemy types at most, later.
+- **`WallSplat`**: a blot drawn in code where stuffing lands on a flat wall or floor, never on lava. It drips on walls, then breaks up
+  when its kill's `Remains` says so. Above 180 the oldest kill goes early. Each is its own small texture and draw call, so look here first if WebGL
+  slows down during fights. They get their drawing order from `FlatOrder`. One inside a bigger one is skipped.
+  `VoxelLevel` is checked per pixel, so it stops at doorways and corners.
+
+## Zombie and flying apart (2026-12-16)
+
+- **Melee** is `attack` on `EnemyBrain`, not a separate script. The zombie uses `Swing`: it keeps walking (`Chase`) up to `pressUpTo`, winds up on
+  the move, hurts the player if they're still within `swingReach`, waits `swingPause` and goes again.
+- `Lunge` is built but no enemy uses it now: Fight (`Rush`: straight at the player, weaving, each to its own
+  side) -> Windup (backs up, follows the player only until `aimsUntil`) -> Lunge (one try at hurting them) -> Recover.
+  It doesn't attack a player more than 1.3 m above or below it, so jumping over a lunge works.
+- **Throws into lava**: `Enemy.IntoLava` changes the speed of a push that would carry an enemy over lava, or nearly to it, so it comes down in the
+  middle. Without it most flew right over a 6 m pool. Only `Enemy.Throw` does this, not weapon kills.
+- **Shambling**: with `EnemyBrain.lurch` above 0, `Sway` lurches and holds instead of following a sine, and `StepPush` speeds it up with each
+  lurch, averaging out at 1. First versions: a plain sine (too smooth), then 0.09-stride snaps with full stops at `lurch` 0.75 (too strong
+  and stilted). Now 0.22-stride lurches at 0.45, `waddleAngle` 7.5. Each has its own pace and
+  bad leg. The amounts of hop and sway are on `EnemySquashHop` and `Billboard`.
+- **Speed**: `chaseSpeed` went from 4.8 to 3.6 to 2.3 over playtests, times the kind's speed; the player walks at 5.
+- **Kinds**: `EnemyLook.kinds` gives each option of the first swap (skin) its own health, speed and stuffing colors, which `Enemy.Awake`
+  applies over its own. They override `maxHealth` and `stuffing` on `Enemy`. Health 10, 25 and 40 are 1, 2 and 3 staff hits (15 each); one full
+  shotgun blast (40) kills any of them.
+- **`staggerGap`** on `Enemy`: hits don't stop the zombie in its tracks more than once per 1.2 s. Without it the machine gun holds it in
+  place forever, because every hit switches the brain off for `knockbackRecoveryTime`. 0 (the Phantom) keeps the old behavior.
+- **`BodyParts`** on an enemy makes it come apart instead of becoming a body. `zombie_parts.png` has one 32x32 square per part (chest, hips,
+  head, left arm, right arm, left leg, right leg) which overlay to make the whole sprite. `joints` connect them. A kill breaks between
+  `jointsBroken.x` and `.y` joints by launch speed, usually starting with the one nearest the hit; parts still joined fly as one `BodyChunk`.
+  For another enemy: make a sheet like that (Read/Write on, uncompressed), add `BodyParts`, fill in the joints.
+- **`Splatter`** makes the mess when an enemy with `gouts` set is killed: one gout (an animation from `gouts.png`, three grays swapped for
+  the stuffing's light and dark colors and one halfway between), and ropes of stuffing that fly in arcs and leave a `WallSplat` where they land. All the ropes of one kill are a
+  single mesh. It scales with the same hardness that decides how many joints break,
+  and with `Enemy.mess`: 0.45 for zombies, 1 for enemies that should pop. Leave `gouts` empty for enemies like the Phantom that burst
+  into mist. Gouts have the same pixel size and exact colors as `WallSplat` (tinting by multiplying gave the wrong dark green), and are never turned or resized: the first version (up to six per
+  kill, turned and scaled, shaded) looked far finer than the enemies and hid the fight. Its sheet is kept, unused, as `gouts_boss.png`
+  (5 rows of 10 64-pixel frames: two bursts, two jets, a crown) because the user liked it for a boss.
+- **Hits that don't kill** throw nothing (`hitStuffing` 0). The user wants that only for wet enemies such as slimes.
+- **`Remains`** is shared by everything left from one kill: the body until `corpseLifetime` (15 s), its splats `SplatsAfter` (2.5 s, give or
+  take half) later. Too many splats ends the oldest kill, body first. **`Crumble`** breaks a sprite up pixel by pixel (`_Crumble` in `PickupFlash`).
+- **`MistBurst`** is the Phantom's death, used by any enemy with `scraps` set on `Enemy` (`phantom_scraps.png`: like `zombie_parts.png`, one sprite-sized square per piece with only that piece drawn, so each starts where it
+  was on the body) and
+  `pixels` (a plain particle material). The pixels are read from the sprite, so its texture needs Read/Write on. They are one mesh, moved by
+  formula instead of simulated. `scream` (`phantom_scream.png`) is its face screaming: 11 frames of 24x28 (three drawings, repeated to hold them, then a dithered fade). The first is
+  only the face, lined up with the sprite by `FaceOnSprite`, and those pixels are left out of the mist. Another ghost needs its own sheet and spot. It no longer becomes a body, so the tumbling and wall-hitting code in `Enemy` has no user at the moment except
+  as the default for new enemies. Lava deaths still sink.
+- **`FlatOrder`** stops flat things on the floor from flickering against each other: each gets a material with its own render queue and no depth
+  writing, so the newest is always on top. Used by `WallSplat` and by `BodyChunk` once it lies flat. Small differences in height weren't enough.
+- **`BodyChunk`** isn't a physics body. It sweeps a sphere each frame, marks walls, breaks barrels, sinks in lava and lies flat. The head
+  (`roundPart`) rolls and stays facing the player.
+- **`Assets/Scenes/Arena.unity`** is for trying out fights: one hand-placed room (pillars, a ledge with a ramp, a lava pool) with `ArenaWaves` on
+  `Level`, which sends in waves and repeats the last with one more enemy each time. `startAt` skips ahead. It has no `LevelGenerator`.
+- **`EnemyLook`** swaps the sprite between poses (`zombie_poses.png`: standing, arms up, and optionally a lunge) by reading the brain, and recolors the sheets: each
+  `swap` is a set of colors as drawn, and the options they can become. `BodyParts` asks it for the parts sheet in the same colors. The poses sheet
+  has 4 spare rows on top for the raised arms.
+- **Variety**: `Enemy.sizes` and `mirrorSome` set the root's scale and the sprite's `flipX` in `Awake`; walk and breathing start at random points.
+  Anything that reads the sprite's left and right has to allow for `flipX`, as `BodyParts` does.
+- **Pickups never share a spot**: `LootToss.FreeSpot` moves a landing one at least 0.9 m from the others, because two at one depth flicker.
+- **`LevelGenerator.moreEnemies`**: other kinds to mix in evenly with `enemy`.
 
 ## Mantling (2026-12-15)
 
@@ -875,90 +998,31 @@ tracer speed and means something entirely different), `cooldownDuration`/`cooldo
 room from firing in lockstep), `projectileDamage` 12 (guess, tune to the health/armor curve -
 costs ~6 effective HP armored, ~12 unarmored against `PlayerStats`'s 50% absorption ratio).
 
-## Kick reworked into an AoE pushback
+## Push spell (2026-12-15)
 
-The kick attack is no longer an aimed single-target melee — it's a burst centered on the player.
-`FirstPersonController.PerformPushback()` (was `PerformKick()`) runs a `Physics.OverlapSphere` at
-the player's own position instead of a forward `SphereCast` from the camera, so it no longer
-depends on aim at all — everything on `_hittableMask` within `kickRange` (repurposed as the AoE
-radius; still the same field, so any Inspector-tuned value carries over unchanged) gets caught,
-not just whatever was directly in front of the camera.
+Replaces the kick/pushback. `FirstPersonController.HandlePushback` (the `Kick` input) calls `PushWave.TryCast`.
 
-Each hit gets pushed **up a little and away from the player**: the horizontal direction is
-`hit.transform.position - transform.position` flattened to the XZ plane — radial, i.e.
-perpendicular to the tangent of the circle around the player, not a swirl — blended with a fixed
-upward component via a new `kickUpwardForce` field, the same shape as the existing bulldozer's
-`dashPlowForce`/`dashPlowUpwardForce` split. That blended vector's direction/magnitude are handed
-straight to `IDamageable.TakeDamage()` as `hitDirection`/`force`, so `Enemy`'s existing
-knockback/death-impulse math (already just `hitDirection.normalized * force * <multiplier>`)
-needed **no changes** to support the new up+away shape — it was already generic over whatever
-direction it's handed. Non-`IDamageable` non-kinematic rigidbodies caught in range (props, if any
-ever exist) still get a generic `AddForce` with the same blended vector, each deduped so a
-multi-collider object can't get pushed twice by the same burst.
+- **`PushWave`** has every setting on `Assets/Resources/PushWave.prefab`, which loads itself, so scenes hold none. 9 m reach
+  in 0.3 s, 4 s between uses, 1 damage, no mana. Enemies, barrels, pots and enemy shots are hit as the ring reaches them,
+  unless a wall or closed door is in between.
+- **The ring** is drawn by `PushRing.hlsl`, which `EnvironmentTile.shader` and `Lava.shader` include, from global values (`_PushRing`...), so it follows floors, ramps and walls
+  exactly. Materials with another shader (doors) don't show it. It covers every floor up to 4.5 m above the player and
+  climbs walls 0.9 m from the floor next to them, not from the player's feet (that first version vanished up ramps).
+  The shader reads those floors from a small texture that `LevelNav.WriteGround` fills at each cast. It assumes the level
+  isn't rotated or scaled; without a `LevelNav` it falls back to the player's feet.
+- **What it reaches** follows the ground too (`PushWave.Follow`): up ramps and over ledges up to one block high, so
+  enemies on top are thrown as well. The puffs are particles (`MagicPuff`, `puff_sheet.png`).
+- **`Enemy.Throw`** makes a living enemy a physics body until it lands (about 10 m on open floor), then it gets up.
+  It flies as a small ball (`flyingRadius`) that only meets the level, because the Phantom's own collider reaches about 2 m
+  behind its sprite: near a wall it started out inside it and hardly moved. Don't use that collider's center for sight checks. Hits
+  in the air push it further instead of stopping it. Lava kills it.
 
-**`IKickable` is deleted entirely**, not just left unimplemented — explicit user call: this game
-has no scripted "kickable" environment objects and none are planned, so the interface (previously
-kept around "for when the kick gets reworked") had no reason to survive the rework. The old
-`kickRadius` (SphereCast thickness) and `kickOriginOffset` (camera-pullback origin) fields were
-also removed as dead weight - both were specific to the old aimed-`SphereCast` shape and don't
-mean anything for an `OverlapSphere` centered on the player. The debug gizmo (`OnDrawGizmos`) was
-simplified to match: draws a wire sphere at the player's position sized to `kickRange`, colored
-green/red via `Physics.CheckSphere` against the same mask, instead of replicating the old aimed
-ray.
+## Screen shake (2026-12-15)
 
-**Field names were deliberately left alone** (`kickRange`, `kickDamage`, `kickForce`,
-`kickVisualDuration`, `attackCooldown`, `attackableLayers`) even though "kick" undersells what
-this now is — same reasoning as `UIWeaponBob`/`UIWeaponFireAnim` keeping their stale "UI" prefix
-(see below): these are `[SerializeField]` fields holding real tuned values, and renaming one is a
-silent-data-loss risk in this project specifically, since there's no git repo to diff against and
-Unity drops an Inspector-set value the instant the field name it was serialized under stops
-existing in code. Only `Tooltip`/`Header` display strings (safe, not part of serialization
-identity) and non-serialized private members (`_pushbackInput`, `HandlePushback()`,
-`PerformPushback()` — all renamed freely) were touched. `Inputs.cs`'s `kick` field/`Kick()`
-callback were also left alone on purpose — that's the Input System's wired callback name
-(`PlayerInput` invokes it by name via UnityEvents/SendMessages), renaming it means re-wiring in
-the Editor, same category of risk. If the "kick" naming is worth fixing later, use
-`[FormerlySerializedAs("kickX")]` on the new field name so existing tuned values carry over
-instead of silently resetting to the code default.
-
-**Exception: `kickLegVisual` was retyped/renamed to `pushbackShockwaveVisual`** (now a
-`PushbackShockwaveVisual` reference, not a bare `GameObject`) - unlike the fields above, there was
-no tuned *value* to preserve here, just a reference to a leg-kick placeholder object that the
-rework made meaningless anyway (see "Pushback shockwave visual" below); the user needs to build
-and assign a new object regardless, so there was nothing lost by cleaning up the field's name/type
-along with it.
-
-## Pushback shockwave visual
-
-First attempt at this was a flat ground-decal ring (`PushbackRingVisual.cs`) that scaled up and
-faded in place - **scrapped**, per explicit user direction: it didn't render visibly, and more
-fundamentally wasn't the right shape for the effect at all. Replaced with a different design:
-**`PushbackShockwaveVisual.cs`** - a ring of small individual sprite "pieces" that start close to
-the player and fly straight outward together, fading out as they travel, rather than one scaling
-decal. Each piece is a plain camera-facing sprite (gets a `Billboard.cs` component, same as every
-other sprite in the game - pickups, enemies, weapons) moving on the XZ plane at a fixed
-`ringHeight` above the player's feet; user explicitly chose "uniform dots/motes" over debris chunks
-that rotate to face their flight direction, so pieces don't reorient as they fly, just translate
-and fade.
-
-Only **one** sprite needs to be assigned in the Inspector (`pieceTemplate`, user's choice over
-having the component generate a placeholder shape in code) - `Awake()` duplicates it `pieceCount`
-times (default 12) and arranges the clones evenly around a circle centered on the piece-visual's
-own transform, so there's no need to hand-place a dozen child objects. `FirstPersonController.
-HandlePushback()` calls `pushbackShockwaveVisual.Play(kickRange, kickVisualDuration)` right after
-`PerformPushback()` fires - passing the *same* `kickRange` used for the actual `OverlapSphere`
-hit-detection, so the visual radius can never drift out of sync with the real AoE the way two
-independently-tuned values could. `Play()` lerps every piece's radius from `startRadius` (small,
-near the player's center) out to that `radius` over `duration`, fading each piece's alpha to 0 in
-lockstep via the shared `curve`, then deactivates all pieces; re-triggering mid-burst (rapid-fire
-pushbacks) stops and restarts cleanly via the same stop-and-restart-coroutine pattern already used
-elsewhere (`WeaponDashKick._kickCoroutine`).
-
-**Not yet done, needs an Editor step from the user**: `pushbackShockwaveVisual` needs an actual
-small sprite assigned to `pieceTemplate` - nothing currently exists to replace the old
-`kickLegVisual` leg placeholder, so the pushback fires and pushes correctly but shows nothing
-until that's set up. Also untested/untuned as of this writing: `startRadius`/`ringHeight`/
-`pieceCount` are placeholder defaults, not confirmed to look right yet.
+`ScreenShake.Add(0 to 1)` from anywhere. `FirstPersonController` applies it to `CinemachineCameraTarget` as roll and a few
+centimeters of movement, never yaw or pitch, so shots (cast from the camera) aren't affected. Strengths: `fireShake` on
+`Shotgun`, `pushShake` and `hurtShake` on the player. `ScreenShake.Amount` is the player's own setting, saved in PlayerPrefs;
+nothing in the game changes it yet because there is no options menu.
 
 ## Dash streaks and lean (2026-12-15)
 
@@ -986,7 +1050,6 @@ Replaced the ring of sprites, which looked the same for every direction.
   curves are on the `DashStreaks` object; duration is `dashStreakDuration` on `FirstPersonController`.
 - **Dash Lean** on `FirstPersonController` rolls the camera into sideways dashes, added to the strafe tilt
   in `CameraRotation()` so that stays the only writer of that Transform.
-- `CloudThing` in the scenes is now only the kick shockwave's template, which hides it at start.
 
 ## Environment color, sprite imports, WebGL quality (2026-12-15)
 
@@ -1031,11 +1094,37 @@ scattered at random all looked bad. Keep placement rule-based.
   A sheet of irregular, non-repeating bricks was tried and rejected: the user wants the plain
   regularity of an 80s/90s game on a 16x16 grid.
 - **Pillars and windows** depend only on the length of a straight wall: a pillar beside each opening,
-  evenly spaced pillars on stretches of 7 or more cells, and a window centered in odd gaps. Equal
-  walls therefore match. Walls one block high get no pillars.
-- **Painted windows**: `TileTheme.wallPaint` materials are two tiles high so their bricks line up on
-  any layer. Paint them in Face mode (`,` and `.` cycle). They must also be in the palette's Face
-  Materials.
+  evenly spaced pillars on stretches of 7 or more cells, and a window centered in each gap (two matching
+  ones if the gap is an even number of cells). Equal walls therefore match. Walls one block high get no
+  pillars. A stretch ends where the foot of the wall changes height (`VoxelLevel.CountColumns`). The wall
+  over a doorway is always plain brick: pillars used to start there in mid-air, and the user didn't want
+  windows there either.
+- **Wall styles** (`TileTheme.wallStyles`): each room has one, so its windows match and differ from the
+  next room's. Plain, Prison (cell gates at floor level), Keep, Chapel (only in rooms 3 high), Shrine, Sewer
+  (floor drains), Storehouse. `LevelGenerator.ChooseWallStyles` deals them out; the start is always the
+  first. Passages and walls outside any room have no windows.
+  - Only one outer wall per room has windows: the one with the fewest doorways, then the longest. Gates and
+    drains go on the wall opposite. Windows on every wall were tried: too many.
+  - Windows are two blocks of art, in the bottom two blocks of the wall, about eye level. One-block windows
+    up by the ceiling were tried: the user found them too small and high, "up in the middle of nowhere".
+    Only Chapel and Shrine sit high (`highWindows`). The small ones are only
+    placed by hand now.
+  - Torches stand either side of anything low.
+  - `SmallHole` (broken brick) is drawn but unused. The user doesn't want holes high on walls, but might use
+    them as enemy spawn points.
+  - To add a piece, draw its rows in `wall_sheet.png` and add it to `TileTheme.WallPiece`. Changing the
+    sheet's layout means rebuilding every scene's surface, because the texture coordinates are baked in.
+    If `TileTheme.SheetRows` changes, `VoxelSurfaceUpdater` does that when a scene is opened in the editor
+    (save it afterwards). It doesn't notice rows being moved around.
+- **Painting walls by hand** (`Tools > Paint Walls`, or Wall mode in the Voxel Paint tool): pick a window,
+  gate, drain, hole or pillar from pictures and click a wall. Erasing leaves plain brick, even where the
+  rules had put something; "Auto" gives the wall back to the rules. `VoxelLevel.paintedWalls` stores the wall
+  sheet row per face, so painted pieces always match the bricks. Colliders are kept. Generating a level
+  removes the paint (it asks first); keeping chosen rooms when regenerating isn't built.
+  Small pieces snap to the middle of a block or the line between two (`VoxelLevel.SnapWallPiece`). The ones
+  between blocks are separate two-block pieces in the sheet (`WallPiece.MidBarred` and so on), because the
+  brick courses don't repeat every half block.
+  The older way, `TileTheme.wallPaint` materials in Face mode, still works but only has six small windows.
 - **Ceiling**: one repeating tile on the underside of every themed block, dimmed with the material's
   `_Shade`. Unused alternatives: `ceiling_grid`, `ceiling_studs`, `ceiling_beams`.
 - **One-cell-wide passages** get the thin edge on both sides: a line with a few tiny stones. Full edges
@@ -1045,6 +1134,10 @@ scattered at random all looked bad. Keep placement rule-based.
 - **Dressing** (blood, bones, slime, pentagram) is placed off the grid with `Tools > Dressing`
   (`DressingWindow`). Each piece is a plain unlit SpriteRenderer under a `Dressing` object, with no
   collider. The sprite list is `Assets/VoxelEditor/DressingSet.asset`.
+- **Coins** come in three sizes, also placed from that window: `Coin` (5 points), `Coins` (10) and `CoinsLarge` (25).
+  `Coin` and `CoinsLarge` are prefab variants of `Coins`, so tune the bob, magnet and pop there. The generator puts
+  `Coins` in dead ends, and one `CoinsLarge` (`bigTreasure`) with a `Coins` on perches and lava islands.
+  The window raises a prop by the height saved in its prefab, which is how pickups float.
 - **Torch, lantern, brazier** (`Assets/Prefabs/Props`, placed from the same window): `GlowSource` plays
   the flame frames and sends the nearest 16 lights to `EnvironmentTile.shader`, which tints tiles in
   chunky steps. `GlowHalo.shader` draws the halo. Color and strength are on `EnvironmentPalette`;
@@ -1348,3 +1441,48 @@ asymmetric multiplier.
   memory of how the system is "supposed to" be wired - this is what turned up the
   `MainCamera`/`WeaponCamera` layer-8 split and confirmed the Player/Cinemachine math lined
   up exactly, both load-bearing facts that would've been easy to get wrong by assumption.
+
+## Goblin and orc sprites (2026-12-16)
+
+`Sprites/enemies/goblins/`: seven PNGs, each three 48x48 frames in a row (Standing, Windup, Hit, the order `EnemyLook` expects), feet on the bottom row, Read/Write on. `EnemyLook` crops the standing frame to `size` squares, so use `size` 48, or teach it about frames with their own size, when building the prefabs. **Alex edits these PNGs directly in Aseprite: never regenerate or overwrite them.** No `.aseprite` project files: Alex doesn't want them for three-frame sprites.
+
+### Knife goblin (2026-12-16)
+
+`Prefabs/GoblinKnife.prefab`: a copy of `Zombie` with the `Lunge` attack. New, all off by default so other enemies are unchanged:
+- `EnemyBrain.zigzag`: changes side every x to y bounces, exactly as it lands (counted from `WalkPhase`). `leapHeight`, `hopBackSpeed`, `hopBackTime`. `Air` is the height of the leap; only the sprite (with its collider) goes up, through `EnemySquashHop`. `lungeReach` must stay above `Closest` (1.2) or a leap can't hurt.
+- `EnemySquashHop.keepFeetDown`: squashes towards the feet.
+- `EnemyLook.pixelsPerUnit`: 32 for 48-pixel frames, so pixels match every other enemy. The pivot is then 16 pixels above the feet, the same as for a 32-pixel sprite.
+- `BodyParts` finds the middle from what's drawn instead of the sprite's bounds, which include the empty room around a 48-pixel frame.
+- Telegraph: `EnemyBrain.duck` is the share of the windup spent skidding and ducking (standing drawing, `EnemySquashHop.duckSquash`); `RearProgress` covers the rest. `SinceAimLocked` drives the flash on the knife (`EnemyLook.glint`, `glintAt`, `Sprites/enemies/glint.png`).
+- `EnemyBrain.mostAtOnce`: how many can wind up or lunge at once. The rest `Circle` the player, staying within about 35 degrees of where the player is facing, so windups aren't wasted behind their back.
+- `ArenaWaves.justThis`: put one prefab there and every wave is a growing pack of it (1, 3, 5, 7...).
+
+**Club goblin** (2026-12-16): `Prefabs/GoblinClub.prefab`, a copy of the knife goblin. Also a `Lunge` (12.3 m/s for 0.3 s; much shorter and walking backwards always dodges it), with the "Heavy Swing" fields on `EnemyBrain`, all off by default:
+- `shove` throws the player back this many meters through `FirstPersonController.Shove`, which adds a fading speed on top of walking. `Move` works out its walking speed from `_controller.velocity`, so the shove's share is taken out again there, or it would count as walking and carry on. A dash cancels it.
+- `windupWalk` keeps it coming until its aim locks. `raisedUntil` is the part of the lunge spent in the air with the club still up; it can only hurt after that.
+- `slamRing` is `Prefabs/SlamDust.prefab` (`SlamDust`), a white ring of dust from where the club lands; every puff gets the same speed and lifetime so that it stays a circle. `slamDust` is optional chips thrown up with it, not used now. `slamShake` fades out 9 m away.
+- `unstoppable`: while it winds up or jumps, `Enemy` skips the knockback and only calls `EnemySquashHop.Jolt`, a quick shudder.
+- `missTime` is a longer rest after a miss, all of it in the hitting pose. `slumpTime` holds that pose after a hit. `tip` tips the sprite over. (A dizzy stumble after a miss was tried and dropped.)
+- **Feet:** set `feetAt` on `EnemyLook` for any drawing whose feet aren't in the middle (the club orc and others will need it). Each pose's pivot then goes over its feet, so it mirrors and squashes around them. `EnemyLook` also measures the bottom edge of each pose: `LimitLean` stops a lean before anything goes more than about a pixel into the floor, and `Dip` says how far to lift it for the rest. `Billboard.Lean` is the angle, and `EnemySquashHop.LateUpdate` moves the sprite so that it turns around its feet. The knife goblin doesn't use any of this yet.
+- `maxKnockback` on `Enemy` limits being knocked back. Without it, shotgun pellets landing together add up and throw it across the room.
+- `GoblinClub_parts.png` has the same seven parts in the same order as the knife goblin's. Cut it again if the standing frame is redrawn.
+- `ArenaWaves.mixedWith`: with `justThis`, every fourth enemy, starting with the first, is this one instead.
+
+**Goblin mage** (2026-12-16): `Prefabs/GoblinMage.prefab`, the `Shoot` attack plus, all off by default:
+- `burst` and `burstGap`: after the windup, the `Volley` state stands still and fires the rest, each aimed afresh. Being hit ends it.
+- `fleeWithin` and `fleeFor`: `Flee` runs from the player until it's well clear, has run long enough or is cornered, then it shoots anyway, so it can't be chased forever.
+- `fireAside` puts `FirePoint` at the hand it throws from. `mostAtOnce` now counts shooters and melee enemies separately.
+- `Hand Fire` is an `EnemyCharge` without an orb: only the glow and sparks, since the flame is in the drawing. `goesOut` leaves a puff there when it dies.
+- `EnemyLook.dead` is the drawing used for its thrown body, without the flame.
+- `Fireball.prefab` is a copy of `PhantomShot`; `FireballHit` is a copy of `PhantomParticles`. `fireball.png`, `GoblinMage_dead.png` and `GoblinMage_parts.png` are cut from `GoblinMage.png`; cut them again if it's redrawn.
+- `ArenaWaves.andWith`: every fourth enemy, starting with the third.
+
+**Thrown whole when killed** (2026-12-16). `Enemy` has `comesApartWithin` (0, the default: enemies with `BodyParts` always come apart). When it's set, a kill throws the whole enemy unless the hit is hard (launch over 20 m/s, so only the shotgun) and lands within that many meters of the camera. `wholeSpeed`, `bounces` and `slidesDownWalls` only matter then. It uses the older flying-body code (`DeathSequence`), with these differences:
+- `EnemyLook.BecomeBody` crops the sprite to what's drawn and the root moves to its middle. The normal pivot is above a goblin's head, so it would swing around that instead of spinning.
+- It flies as the same small ball as `Throw`, on the `Corpse` layer with its own box off, so it passes through other enemies and doesn't block shots.
+- `comesApartAnyway` is the chance that any other shot breaks it up too. A push never does.
+- Bouncing is done by hand from `_velocity`, because physics has already stopped the body by the time the contact is seen.
+- `Splatter.Kill` gets 0.6 of its `mess`, or the goo hides the body.
+- `floorMarks` (1 by default, 0.45 for goblins) thins out and shrinks marks on floors, not walls, for enemies that come in crowds. `WallSplat.Spawn` applies it, so it covers every source.
+
+`GoblinKnife_parts.png` is cut from the standing frame (32x32 squares: chest, waist, head, knife arm, other arm, legs). Cut it again if the standing frame is redrawn. The goblin PNGs are sliced into Standing, Windup and Hit so prefabs show one frame; `EnemyLook` makes its own sprites from the texture.

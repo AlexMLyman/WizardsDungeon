@@ -74,6 +74,42 @@ MonoBehaviour:
   wallSheet: {fileID: 2100000, guid: 8cee978230fe0b349b5be6047177e2c6, type: 2}
   pillars: 1
   windows: 1
+  wallStyles:
+  - name: Plain
+    window: 34
+    highWindows: 0
+    atFloor: 0
+    minHeight: 1
+  - name: Prison
+    window: 38
+    highWindows: 0
+    atFloor: 26
+    minHeight: 1
+  - name: Keep
+    window: 42
+    highWindows: 0
+    atFloor: 0
+    minHeight: 1
+  - name: Chapel
+    window: 30
+    highWindows: 1
+    atFloor: 0
+    minHeight: 3
+  - name: Shrine
+    window: 46
+    highWindows: 1
+    atFloor: 0
+    minHeight: 1
+  - name: Sewer
+    window: 50
+    highWindows: 0
+    atFloor: 28
+    minHeight: 1
+  - name: Storehouse
+    window: 54
+    highWindows: 0
+    atFloor: 0
+    minHeight: 1
   wallPaint:
   - {fileID: 2100000, guid: ecae069dd71237c43af352e5ca6df07c, type: 2}
   - {fileID: 2100000, guid: 35322d3d04954b94181b236a61052f20, type: 2}

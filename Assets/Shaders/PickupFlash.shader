@@ -19,6 +19,7 @@ Shader "Custom/PickupFlash"
         _FlashColor ("Flash Color", Color) = (1,1,1,1)
         _FlashAmount ("Flash Amount", Range(0,1)) = 0
         _Brighten ("Brighten", Range(0,4)) = 0
+        [HideInInspector] _Crumble ("How much has crumbled away, and the texture's width and height", Vector) = (0,0,0,0)
     }
 
     SubShader
@@ -62,6 +63,7 @@ Shader "Custom/PickupFlash"
                 half4 _FlashColor;
                 half _FlashAmount;
                 half _Brighten; // lifts the sprite's own colors, for EnemyBrain's windup
+                float4 _Crumble; // set by Crumble.cs
             CBUFFER_END
 
             Varyings UnlitVertex(Attributes input)
@@ -79,6 +81,8 @@ Shader "Custom/PickupFlash"
             {
                 half4 col = CommonUnlitFragment(input, input.color);
                 clip(col.a - 0.01); // or the empty part of a sprite would hide whatever is drawn behind it later
+                float2 texel = floor(input.uv * _Crumble.yz);
+                clip(frac(sin(dot(texel, float2(12.9898, 78.233))) * 43758.5453) - _Crumble.x);
                 col.rgb *= 1 + _Brighten;
                 col.rgb = lerp(col.rgb, _FlashColor.rgb, _FlashAmount);
                 return col;
