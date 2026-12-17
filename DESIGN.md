@@ -73,7 +73,7 @@ Not for a long time. Written down so that nothing built now gets in the way.
   - Lean into the genre's classic weapons.
   - **Shots stay simple:** one Kenney tile in the weapon's color, always facing the player, with the soft glow. Side-on shapes such as a comet looked terrible to Alex. Keep all weapons' shots, flashes and hits in one matching style.
   - Built 2026-12-16, waiting for playtesting: where the staff's shots land, a quick burst and then specks that scatter and bounce. A three-stage burst alone was tried on all the weapons, and Alex missed the bouncing particles; the amulet and book have theirs back. Also a round spark as the staff's shot in place of the flame (Alex isn't sure about the spark). The staff's flame and the mage's orange fireball aren't too alike: which is which is clear in motion (Alex).
-  - **The book should shoot runes** (Alex), not coins. Alex is looking for a source of rune sprites.
+  - **The book should shoot runes** (Alex), not coins. Possible source, from Alex: the Junicode font, https://github.com/psb1558/Junicode-font (SIL Open Font License 1.1). It's a smooth medieval font, so its runes (Unicode 16A0 to 16FF) would need redrawing as chunky one-color 16x16 tiles to match the Kenney ones. Check that it has the ones we want.
   - New projectiles: Kenney 1-bit sprites or our own drawings. The effects packs in `Sprites/fx` are too detailed for this game (Alex), but are kept just in case.
   - Heat or charge has to be visible, so this goes with the HUD redesign.
 - **Armor:** wanted, as in Duke Nukem and Half-Life. A simple bar above the health bar, and pickups that fill it. `PlayerStats` already handles armor.

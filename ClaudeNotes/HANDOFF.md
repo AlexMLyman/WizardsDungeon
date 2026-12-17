@@ -46,7 +46,7 @@ If this disagrees with `DESIGN.md` or with Alex, they win. Update **Where things
 3. Do the staff's red flame specks look like blood drops?
 4. Which HUD: corners, or a Doom-style status bar with the wizard's face getting beaten up (suggested)? See `mockups/hud_looks.png`.
 5. Should a weapon that overheats lock until it's cool (suggested)?
-6. Alex is looking for rune sprites for the book to shoot instead of coins.
+6. Runes for the book to shoot instead of coins. Alex found a possible source: https://github.com/psb1558/Junicode-font (details in `DESIGN.md`). Next step: show Alex a sheet of pixel runes to choose from.
 
 **Suggested order after that:** a stronger kick for each weapon; heat and its display, then rebalance the amulet and book; the HUD with armor; potion grenades; the flame staff; special attacks; then the four orcs, which are drawn but not in the game.
 
