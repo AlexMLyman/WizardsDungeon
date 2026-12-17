@@ -1,0 +1,72 @@
+# Wizards Dungeon devlog
+
+A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
+
+## 2026-12-16: A dungeon, some zombies and a lot of goo
+
+You are the king's wizard, and you've been unjustly thrown in the dungeon. Escape and save the king.
+
+That's the whole story of Wizards Dungeon, a fast, arcade-style boomer shooter I'm making in Unity. It will run in your browser on itch.io. It now has levels to explore, five kinds of enemies and a great deal of goo, so it's time for a first devlog.
+
+### It started with the movement
+
+The game began as a port. I had a first-person controller from an older 3D project that felt great to run around in, but making full 3D art, and animating the characters especially, was too much work.
+
+So I kept the movement and threw out the 3D. Characters are flat sprites that always face you, and the dungeon is built from simple black and white tiles. While testing sprites, I noticed that detailed, colorful characters looked great against that plain background, a bit like an old JRPG. That accident became the art style.
+
+It also gave me a useful rule: **if you can interact with it, it's in color.**
+
+### Building a dungeon
+
+A level generator joins rooms together in the editor, with ledges, ramps, pits, bridges and lava. The plan is to generate levels, pick the good ones and finish them by hand.
+
+- **Lava** hurts and bounces you back out. Enemies aren't so lucky, so knock them in.
+- **Locked rooms** trap you behind a magic barrier until everything inside is dead. The last enemies teleport to you, because nobody enjoys hunting for the final monster.
+- **Torches** are faked. There isn't a single real light in the game. Each flame just tints the tiles around it.
+
+### Teaching zombies to shamble
+
+Enemies have almost no drawn animation. A few still drawings get leaned, squashed and bounced until they seem alive, and tiny changes matter a lot.
+
+The zombie's first walk was a smooth sway, which looked wrong. Sudden jerks looked stilted. What worked was a limp that tips from leg to leg in lurches. I also tried having zombies stop and lunge at you, but that isn't what zombies do. Now they walk right up and keep swinging. One zombie isn't scary. A crowd is.
+
+### Then came the goblins
+
+I want swarms of enemies that are easy to kill, not a few that soak up damage. Goblins are perfect for that, and there are three so far:
+
+- **The knife goblin** skitters at you in sharp zigzags, leaps in for a stab, then hops away.
+- **The club goblin** is a stubborn little brute. Once his club goes up, shooting him won't stop the swing, so dodge it or kill him first. In an early version, one small step back was enough to avoid him. He now jumps at you.
+- **The goblin mage** is a coward. He hangs back throwing three little fireballs at a time, and runs away if you get close.
+
+### Goo, not blood
+
+Kids will be playing this, so nothing here bleeds red. Every kind of enemy is full of its own stuffing instead.
+
+Zombies are full of goo and come apart in different ways each time. Phantoms, the ghosts that shoot skulls at you, scream and burst into purple mist. Goblins go tumbling through the air trailing orange goo, and sometimes hit a wall and slide down it.
+
+I did learn that there's such a thing as too much goo. After about 20 dead goblins, you couldn't see the floor.
+
+### Things that didn't make it
+
+- **Pausing for a split second on each kill.** Lots of games do this, but here it killed your momentum.
+- **Goblins stuffed with straw.** Why would goblins be full of straw?
+- **Goblins that explode like firecrackers.** Fun, but I'm saving it for something that should explode.
+- **A goblin archer.** A bow pointed straight at you looks really weird.
+
+### Rethinking the weapons
+
+With levels and enemies to test on, it was time to look at the weapons again. The staff and the book turned out to be nearly the same weapon: click fast enough and the staff did just as much damage.
+
+- **The plan:** four weapons, like a classic boomer shooter. The staff is the pistol, the amulet is the shotgun, the book is the machine gun, and a new flame staff will be the rocket launcher, rocket jumping included. Each gets a special attack, and they all share the same mana. Potions will be the grenades.
+- **Ammo never runs out.** The idea is that weapons overheat, so you swap instead of waiting.
+- **The book was shooting coins.** It was just a sprite I'd picked early on. We talked about having it shoot letters off its pages, but runes are a better idea, so I'm looking for some.
+- **The first new shots I was shown were terrible.** They were drawn from the side, so they'd have looked wrong in flight. Everything has to face you, and simple is better.
+- **I swapped the bouncing specks for a neat little burst when shots land,** and missed the specks straight away. They had something to them. Now the staff does both, and the other two have their old specks back while I compare.
+
+### What's next
+
+The weapons. Right now you have a staff, a spellbook and an amulet, and they behave like a pistol, a machine gun and a shotgun. They were a good start, but I made them before there were any levels or enemies to test them on. Now that there are both, I'm going back to work out what a wizard should really be fighting with.
+
+After that come the orcs. They're already drawn, and they're bigger than the goblins.
+
+*The dungeon tiles are from Kenney's 1-bit pack. Most of the characters and items are from, or based on, the 32 Rogues sprite pack.*

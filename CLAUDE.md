@@ -11,6 +11,7 @@ Read the relevant part before changing a system. Update them when behavior or de
 - `Assets/level_editor_notes.md`: level-building tools and the roadmap for procedural generation, rooms, keys/locks and autotiling. Sections 3-10 are plans, not existing features.
 - `Assets/LevelBuilder/README.md`: how to use the text-map level builder.
 - `Assets/VoxelEditor/PAINTING_WALLS.md`: how to paint windows, gates and pillars onto walls by hand.
+- `DEVLOG.md`: Alex's diary of making the game, newest entry first.
 
 The notes can be stale; check them against the code.
 
@@ -40,3 +41,4 @@ The notes can be stale; check them against the code.
 - Prefer giving Inspector/Editor steps over hand-editing `.unity` or `.prefab` YAML.
 - Unsaved Editor changes aren't on disk. Ask for a save before trusting a scene file that contradicts the user.
 - Ask before removing a whole system or when scope is ambiguous.
+- Update `DEVLOG.md` whenever Alex asks for a commit (before committing, so it's included) and at the end of each session. It's a private diary in Alex's voice, so that Alex remembers things when writing about the game and publishing it: what changed, why, what was tried and dropped, and funny or surprising moments. Keep it short and plain, with little code detail. Add to the current day's entry if there is one.

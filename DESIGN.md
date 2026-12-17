@@ -62,10 +62,25 @@ Not for a long time. Written down so that nothing built now gets in the way.
 ## Combat
 
 - **Weapons:** the player starts with only the staff, which works like a pistol. The others are acquired along the way; how is undecided.
+- **Weapon overhaul (planned 2026-12-16; nothing built):** the staff, book and amulet were a first start, made before there were levels or enemies. Comes before the orcs. What Alex wants:
+  - Never run out of ammo. Overheating or recharging is probably what makes the player swap weapons (Alex's original idea, not certain). Today a weapon doesn't cool while put away, which would have to change.
+  - Keep the 32 Rogues weapon sprites, but make them feel much stronger: more kick, glow and other juice.
+  - Each weapon has its own colors and its own special attack.
+  - **Agreed by Alex 2026-12-16:** four weapons: staff (pistol), amulet (shotgun), book (machine gun) and a flame staff (rocket launcher: a big fireball that explodes). No beam. The blast can launch the player too, so rocket jumping works, at the cost of a little health. All the specials spend the same mana, which is the one special attack this document used to leave open.
+  - Suggested specials, not agreed one by one: staff, a huge bolt through a whole line of enemies (the sniper); book, lightning that jumps between enemies; amulet, a blast all around the player. Flame staff: none yet.
+  - Suggested heat: builds while firing, drains slowly, also cools while the weapon is put away, and locks when it overheats. The staff never overheats.
+  - **Potion grenades: yes** (Alex: "We should definitely build potion grenades"). Suggested: found and limited to about three, starting with a fire potion, with ice and poison later.
+  - Lean into the genre's classic weapons.
+  - **Shots stay simple:** one Kenney tile in the weapon's color, always facing the player, with the soft glow. Side-on shapes such as a comet looked terrible to Alex. Keep all weapons' shots, flashes and hits in one matching style.
+  - Built 2026-12-16, waiting for playtesting: where the staff's shots land, a quick burst and then specks that scatter and bounce. A three-stage burst alone was tried on all the weapons, and Alex missed the bouncing particles; the amulet and book have theirs back. Also a round spark as the staff's shot in place of the flame (Alex isn't sure about the spark). The staff's flame and the mage's orange fireball aren't too alike: which is which is clear in motion (Alex).
+  - **The book should shoot runes** (Alex), not coins. Alex is looking for a source of rune sprites.
+  - New projectiles: Kenney 1-bit sprites or our own drawings. The effects packs in `Sprites/fx` are too detailed for this game (Alex), but are kept just in case.
+  - Heat or charge has to be visible, so this goes with the HUD redesign.
+- **Armor:** wanted, as in Duke Nukem and Half-Life. A simple bar above the health bar, and pickups that fill it. `PlayerStats` already handles armor.
 - **Enemies:** about 4 types with about 4 variants each, using as much of the sprite sheet as possible. Enemies are a main source of visual variety.
 - **Enemies can leave their room** and chase the player through doorways.
 - **Boss:** at least one.
-- **Special attack:** charged by mana. Hits many enemies for heavy damage and should feel very powerful. Exact form undecided.
+- **Special attacks:** one per weapon, all spending the same mana, which kills refill. They should feel very powerful.
 - **Dash effect:** streaks fly past opposite to the dash: outward from the middle going forward, inward going back, and across the screen with a camera lean going sideways. Forward and sideways must read completely differently. Built 2026-12-15.
 - **Phantom charge-up:** built, being tuned. Specks pull inward and a skull grows at its chest while it squashes and its own colors brighten, then it springs up as it fires. No solid color flash.
 - **Phantom projectile:** built, being tuned. A pale Kenney skull with an indigo glow and trail. Walls stop it.
@@ -150,4 +165,4 @@ Alex's ideas, 2026-12-15. Not built unless it says so. The juice for what exists
 - What happens on death (not needed while testing; 0 health does nothing for now): restart the level, restart the episode, or lose a life.
 - What score is for.
 - How weapons are acquired.
-- What the special attack does.
+- What each weapon's special attack does.

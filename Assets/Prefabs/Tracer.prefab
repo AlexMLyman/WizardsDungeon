@@ -172,8 +172,8 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 10
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 21300000, guid: 72551c517d5b9134ca799b4f672bb2bc, type: 3}
-  m_Color: {r: 1, g: 1, b: 1, a: 1}
+  m_Sprite: {fileID: 4840657630607113637, guid: a722d905044623247a15ee3f5bd7e010, type: 3}
+  m_Color: {r: 1, g: 0.3137255, b: 0.19607843, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -245,7 +245,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2154f92c56c94b74998037445f0860d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Projectile
-  hitEffect: {fileID: 3698413677349032692, guid: 793ecf9066aefc04790512a1a9fd7e9c, type: 3}
+  hitEffect: {fileID: 8251890941476571977, guid: c16457443d62fc24dbee24dbce21afd5, type: 3}
 --- !u!114 &8060351308261704965
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -279,9 +279,8 @@ MonoBehaviour:
   flicker: 0
   flickerSpeed: 5
   halo: {fileID: 5514483606597035136}
-  flashTime: 0.15
-  flashReach: 1.6
   fadeTime: 0
+  particles: {fileID: 0}
   sprite: {fileID: 0}
   frames: []
   framesPerSecond: 10

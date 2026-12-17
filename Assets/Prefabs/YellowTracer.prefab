@@ -279,9 +279,8 @@ MonoBehaviour:
   flicker: 0
   flickerSpeed: 5
   halo: {fileID: 4507923292574808820}
-  flashTime: 0.15
-  flashReach: 1.6
   fadeTime: 0
+  particles: {fileID: 0}
   sprite: {fileID: 0}
   frames: []
   framesPerSecond: 10

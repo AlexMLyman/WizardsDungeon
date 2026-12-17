@@ -1167,8 +1167,16 @@ torch color on `EnvironmentPalette` unless `ownColor` is on. `radius` 0 gives a 
 - **Staff sprite:** `Assets/Sprites/weapons/staff.png` is `items_61` with a redder jewel, to suit its shots.
 - **Shots** (`Tracer`, `BlueTracer`, `YellowTracer`) use `GlowHaloShot`. Amulet pellets have halos only,
   to save lights.
-- **Impacts** stay lit while their particles last (`particles` field). The newest impact takes over the
-  light of any within 1 m, so rapid fire doesn't use up the lights.
+- **Weapon hits** (2026-12-16, being compared): the amulet and book use the original bouncing specks
+  (`BlueParticles`, `YellowParticles`). The staff uses `StaffHit`: `HitBurst` pops two Kenney tiles in 0.1 s, then
+  the `Specks` child throws the original flames out at once. `AmuletHit` and `BookHit` are unused: the burst
+  alone, three tiles, near white, then the weapon's color, then dim. Size, time and color are on each prefab. The tiles and
+  the staff's spark are in `Sprites/1-bit/burst_sheet.png`. It moves 0.35 m towards the camera so it doesn't
+  sink into what it hit. To swap, set `Hit Effect` on the
+  tracer. The staff's original is `FireParticles`. The staff's old flame is
+  `colored-transparent_packed_504`, with its color set to white.
+- **Other impacts** stay lit while their particles last (`particles` field); weapon hits use `fadeTime`. The
+  newest impact takes over the light of any within 1 m, so rapid fire doesn't use up the lights.
 - `Level` dims a light and its halo together. The Phantom's charge-up uses it.
 
 ## Layers
