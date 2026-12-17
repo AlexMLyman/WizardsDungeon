@@ -1,0 +1,27 @@
+ static void Make(){
+  string fb="Assets/Sprites/enemies/fireball.png";{var im=(TextureImporter)AssetImporter.GetAtPath(fb);im.spriteImportMode=SpriteImportMode.Multiple;im.spritePixelsPerUnit=32;im.SaveAndReimport();
+   var fa=new SpriteDataProviderFactories();fa.Init();var dp=fa.GetSpriteEditorDataProviderFromObject(im);dp.InitSpriteEditorDataProvider();dp.SetSpriteRects(Enumerable.Range(0,3).Select(i=>new SpriteRect{name="Fireball "+i,rect=new Rect(i*8,0,8,8),alignment=SpriteAlignment.Center,pivot=new Vector2(.5f,.5f),spriteID=GUID.Generate()}).ToArray());dp.Apply();im.SaveAndReimport();}
+  var fs=AssetDatabase.LoadAllAssetsAtPath(fb).OfType<Sprite>().OrderBy(x=>x.name).ToArray();Debug.Log("CI frames "+fs.Length);
+  var boom=AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/FireParticles.prefab");var fire=new Color(1f,.42f,.08f);
+  var s=PrefabUtility.LoadPrefabContents("Assets/Prefabs/PhantomShot.prefab");s.name="Fireball";
+  Set(s.GetComponent<EnemyProjectile>(),("radius",.17f),("hitEffect",boom));
+  var sr=s.transform.Find("Sprite").GetComponent<SpriteRenderer>();sr.sprite=fs[0];sr.color=Color.white;sr.transform.localScale=Vector3.one*3f;
+  {var g=new SerializedObject(s.GetComponent<GlowSource>());g.FindProperty("color").colorValue=fire;g.FindProperty("radius").floatValue=3f;g.FindProperty("flicker").floatValue=.15f;g.FindProperty("flickerSpeed").floatValue=12;g.FindProperty("sprite").objectReferenceValue=sr;var fr=g.FindProperty("frames");fr.arraySize=3;for(int i=0;i<3;i++)fr.GetArrayElementAtIndex(i).objectReferenceValue=fs[i];g.FindProperty("framesPerSecond").floatValue=14;g.ApplyModifiedPropertiesWithoutUndo();}
+  {var t=s.transform.Find("Trail").GetComponent<ParticleSystem>();var m=t.main;m.startColor=new ParticleSystem.MinMaxGradient(H(255,77,0),H(250,200,90));m.startSize=new ParticleSystem.MinMaxCurve(.07f,.16f);}
+  var shot=PrefabUtility.SaveAsPrefabAsset(s,"Assets/Prefabs/Fireball.prefab").GetComponent<EnemyProjectile>();PrefabUtility.UnloadPrefabContents(s);
+  // the mage
+  var z=PrefabUtility.LoadPrefabContents("Assets/Prefabs/GoblinKnife.prefab");z.name="GoblinMage";
+  System.Func<string,Texture2D> X=n=>AssetDatabase.LoadAssetAtPath<Texture2D>(G+n+".png");
+  Set(z.GetComponent<EnemyLook>(),("poses",X("GoblinMage")),("dead",X("GoblinMage_dead")),("feetAt",25f));{var q=new SerializedObject(z.GetComponent<EnemyLook>());q.FindProperty("glint").objectReferenceValue=null;q.ApplyModifiedPropertiesWithoutUndo();}
+  Set(z.GetComponentInChildren<SpriteRenderer>(),("m_Sprite",AssetDatabase.LoadAllAssetsAtPath(G+"GoblinMage.png").OfType<Sprite>().First(q=>q.name.EndsWith("Standing"))));
+  var b=z.GetComponent<EnemyBrain>();Set(b,("attack",0),("projectilePrefab",shot),("projectileSpeed",11f),("projectileDamage",4f),("fireHeight",.15f),("fireForward",.45f),("fireAside",.75f),("burst",3),("burstGap",.25f),("fleeWithin",5.5f),("fleeFor",1.6f),("preferredDistance",10f),("attackRange",17f),("fightSpeed",3f),("chaseSpeed",4.6f),("walkAnimSpeed",6f),("zigzag",Vector2Int.zero),("windupDuration",.6f),("duck",0f),("mostAtOnce",2),("cooldownDuration",2f),("cooldownJitter",.5f),("leapHeight",0f),("hopBackSpeed",0f));
+  Set(z.GetComponentInChildren<EnemySquashHop>(),("walkHopHeight",.04f),("walkSquashAmount",.12f),("walkStretchAmount",0f),("windupSquash",-.14f),("fireStretch",-.14f),("fireStretchTime",.18f),("windupShake",.04f));
+  Set(z.GetComponentInChildren<Billboard>(),("waddleAngle",8f));
+  {var q=new SerializedObject(z.GetComponent<BodyParts>());q.FindProperty("sheet").objectReferenceValue=X("GoblinMage_parts");q.FindProperty("roundPart").intValue=2;q.FindProperty("jointsBroken").vector2Value=new Vector2(3,4);var j=q.FindProperty("joints");j.arraySize=4;var d=new (string,int,int,Vector2)[]{("Neck",0,2,new Vector2(16,21)),("Hand",0,3,new Vector2(11,23)),("Staff",0,4,new Vector2(22,23)),("Waist",0,1,new Vector2(16,27))};for(int i=0;i<4;i++){var e=j.GetArrayElementAtIndex(i);e.FindPropertyRelative("name").stringValue=d[i].Item1;e.FindPropertyRelative("a").intValue=d[i].Item2;e.FindPropertyRelative("b").intValue=d[i].Item3;e.FindPropertyRelative("at").vector2Value=d[i].Item4;}q.ApplyModifiedPropertiesWithoutUndo();}
+  // glow and gathering sparks at its hand
+  var c=(GameObject)Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/EnemyCharge.prefab"),z.transform);c.name="Hand Fire";c.transform.localPosition=Vector3.zero;c.transform.localScale=Vector3.one/2.5f;
+  var orb=c.transform.Find("Orb");Object.DestroyImmediate(orb.Find("Sprite").gameObject);orb.name="Glow";
+  Set(orb.GetComponent<GlowSource>(),("radius",3.5f),("flicker",.15f));{var q=new SerializedObject(orb.GetComponent<GlowSource>());q.FindProperty("color").colorValue=fire;q.ApplyModifiedPropertiesWithoutUndo();}
+  Set(c.GetComponent<EnemyCharge>(),("goesOut",boom));{var q=new SerializedObject(c.GetComponent<EnemyCharge>());q.FindProperty("orb").objectReferenceValue=null;q.ApplyModifiedPropertiesWithoutUndo();}
+  {var m=c.transform.Find("Specks").GetComponent<ParticleSystem>().main;m.startColor=new ParticleSystem.MinMaxGradient(H(255,77,0),H(250,200,90));}
+  PrefabUtility.SaveAsPrefabAsset(z,"Assets/Prefabs/GoblinMage.prefab");PrefabUtility.UnloadPrefabContents(z);AssetDatabase.SaveAssets();}

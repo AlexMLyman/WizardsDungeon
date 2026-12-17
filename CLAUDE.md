@@ -12,6 +12,7 @@ Read the relevant part before changing a system. Update them when behavior or de
 - `Assets/LevelBuilder/README.md`: how to use the text-map level builder.
 - `Assets/VoxelEditor/PAINTING_WALLS.md`: how to paint windows, gates and pillars onto walls by hand.
 - `DEVLOG.md`: Alex's diary of making the game, newest entry first.
+- `ClaudeNotes/HANDOFF.md`: where the work stands, how Alex likes to work, and how to test safely. Read it at the start of a session, especially on a new device, and keep it current with each commit.
 
 The notes can be stale; check them against the code.
 

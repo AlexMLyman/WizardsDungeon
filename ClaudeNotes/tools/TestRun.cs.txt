@@ -1,0 +1,70 @@
+using System.Collections;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+// Goes in Assets/Editor of the TEST COPY only (make_test_copy.sh puts it there as TestRun.cs).
+// Never use WaitForEndOfFrame here: it doesn't fire in batch mode and the run hangs.
+public static class TestRun
+{
+    public static void Run()
+    {
+        // Make or change prefabs here, before entering Play mode.
+        EditorSceneManager.OpenScene("Assets/Scenes/Arena.unity");
+        SessionState.SetBool("testrun", true);
+        EditorApplication.EnterPlaymode();
+    }
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    private static void Go()
+    {
+        if (SessionState.GetBool("testrun", false)) new GameObject("TestRunner").AddComponent<TestRunner>();
+    }
+}
+
+public class TestRunner : MonoBehaviour
+{
+    private Camera _cam;
+    private RenderTexture _rt;
+
+    private IEnumerator Start()
+    {
+        Time.captureFramerate = 60; // every frame is exactly 1/60 s
+        _cam = Camera.main;
+        _rt = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        _cam.targetTexture = _rt;
+        var player = FindAnyObjectByType<FirstPersonController>();
+        player.GetComponent<UnityEngine.InputSystem.PlayerInput>().enabled = false; // drive its Inputs fields instead
+
+        // The test itself: replace this.
+        for (int i = 0; i < 300; i++) yield return null;
+        Debug.Log("CI enemies after 5 seconds: " + FindObjectsByType<Enemy>().Length);
+        Snap("arena");
+
+        SessionState.SetBool("testrun", false);
+        EditorApplication.Exit(0);
+    }
+
+    private void Snap(string name)
+    {
+        _cam.Render();
+        RenderTexture.active = _rt;
+        var t = new Texture2D(960, 540, TextureFormat.RGB24, false);
+        t.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+        t.Apply();
+        Directory.CreateDirectory("shots");
+        File.WriteAllBytes("shots/" + name + ".png", t.EncodeToPNG());
+        Destroy(t);
+    }
+
+    /// <summary>Moves the player. The CharacterController has to be off while it happens.</summary>
+    public static void Put(FirstPersonController player, Vector3 at, Vector3 facing)
+    {
+        var body = player.GetComponent<CharacterController>();
+        body.enabled = false;
+        player.transform.SetPositionAndRotation(at, Quaternion.LookRotation(facing));
+        body.enabled = true;
+        player.FaceForward();
+    }
+}

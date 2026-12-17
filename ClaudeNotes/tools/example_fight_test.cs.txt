@@ -1,0 +1,49 @@
+using UnityEditor;using UnityEngine;using UnityEditor.SceneManagement;using UnityEditor.U2D.Sprites;using System.Linq;using System.Collections;using System.Collections.Generic;
+public static class PropSetup{
+ const string G="Assets/Sprites/enemies/goblins/";
+ static Color32 H(int r,int g,int b)=>new Color32((byte)r,(byte)g,(byte)b,255);
+ static void Set(Object o,params (string,object)[] v){var s=new SerializedObject(o);foreach(var (n,x) in v){var p=s.FindProperty(n);if(p==null){Debug.Log("CI NO PROP "+n);continue;}
+  if(x is float f)p.floatValue=f;else if(x is bool b)p.boolValue=b;else if(x is int i)p.intValue=i;else if(x is Color32 c)p.colorValue=c;else if(x is Vector2 v2)p.vector2Value=v2;else if(x is Vector3 v3)p.vector3Value=v3;else if(x is Vector2Int vi)p.vector2IntValue=vi;else p.objectReferenceValue=(Object)x;}s.ApplyModifiedPropertiesWithoutUndo();}
+ static void Make(){
+  var fire=new Color(1f,.42f,.08f);var h=PrefabUtility.LoadPrefabContents("Assets/Prefabs/PhantomParticles.prefab");h.name="FireballHit";h.transform.position=Vector3.zero;
+  var m=h.GetComponent<ParticleSystem>().main;m.startColor=new ParticleSystem.MinMaxGradient(H(255,77,0),H(250,220,110));
+  var g=new SerializedObject(h.GetComponent<GlowSource>());g.FindProperty("color").colorValue=fire;g.FindProperty("radius").floatValue=2.5f;g.ApplyModifiedPropertiesWithoutUndo();
+  var hit=PrefabUtility.SaveAsPrefabAsset(h,"Assets/Prefabs/FireballHit.prefab");PrefabUtility.UnloadPrefabContents(h);
+  var s=PrefabUtility.LoadPrefabContents("Assets/Prefabs/Fireball.prefab");Set(s.GetComponent<EnemyProjectile>(),("hitEffect",hit));PrefabUtility.SaveAsPrefabAsset(s,"Assets/Prefabs/Fireball.prefab");PrefabUtility.UnloadPrefabContents(s);
+  var z=PrefabUtility.LoadPrefabContents("Assets/Prefabs/GoblinMage.prefab");Set(z.GetComponentInChildren<EnemyCharge>(true),("goesOut",hit));PrefabUtility.SaveAsPrefabAsset(z,"Assets/Prefabs/GoblinMage.prefab");PrefabUtility.UnloadPrefabContents(z);AssetDatabase.SaveAssets();}
+ public static void Run(){AssetDatabase.Refresh();if(System.Environment.GetEnvironmentVariable("MAKE")!="0")Make();EditorSceneManager.OpenScene("Assets/Scenes/Arena.unity");SessionState.SetBool("proptest",true);EditorApplication.EnterPlaymode();}
+ [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)] static void Go(){if(SessionState.GetBool("proptest",false))new GameObject("T").AddComponent<PropTester>();}
+}
+public class PropTester:MonoBehaviour{
+ Camera cam;RenderTexture rt;
+ void Snap(string n)=>GenSetup.Snap(cam,rt,n);
+ IEnumerator W(int n){for(int i=0;i<n;i++)yield return null;}
+ IEnumerator Start(){var pl=GenSetup.Init(out cam,out rt);var st=pl.GetComponent<PlayerStats>();var BF=(System.Reflection.BindingFlags)52;
+  foreach(var c in FindObjectsByType<Canvas>())if(c.isRootCanvas&&c.name!="PauseMenu"){c.renderMode=RenderMode.ScreenSpaceCamera;c.worldCamera=cam;c.planeDistance=.31f;}
+  var hp=typeof(PlayerStats).GetField("_currentHealth",BF);var stF=typeof(EnemyBrain).GetField("_state",BF);
+  System.Func<string,GameObject> P=n=>AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/"+n+".prefab");
+  var aw=FindFirstObjectByType<ArenaWaves>();aw.enabled=false;aw.StopAllCoroutines();foreach(var e in FindObjectsByType<Enemy>())Destroy(e.gameObject);
+  string kind="GoblinKnife";System.Func<float,float,EnemyBrain> S=(x,z)=>Instantiate(P(kind),new Vector3(x,1.25f,z),Quaternion.identity).GetComponent<EnemyBrain>();
+  System.Action clean=()=>{foreach(var e in FindObjectsByType<Enemy>())Destroy(e.gameObject);foreach(var c in FindObjectsByType<BodyChunk>())Destroy(c.gameObject);foreach(var c in FindObjectsByType<WallSplat>())Destroy(c.gameObject);};
+  GenSetup.Put(pl,new Vector3(16.5f,.1f,3),Vector3.forward);yield return W(30);
+  kind="GoblinMage";var cc=pl.GetComponent<CharacterController>();
+  // what it does, standing still / strafing
+  foreach(var (sp,n) in new[]{(0f,"standing"),(5f,"strafing"),(7f,"sprinting sideways")}){GenSetup.Put(pl,new Vector3(16.5f,.1f,3),Vector3.forward);hp.SetValue(st,50f);st.AddHealth(50);yield return W(60);var g=S(16.5f,13);g.Wake();string path="",last="";float t=0,h0=100;int shots=0,seen=0,w=0;float side=1;var ids=new HashSet<EnemyProjectile>();
+   for(int i=0;i<900;i++){yield return W(1);t+=1/60f;if(sp>0){if(pl.transform.position.x>19)side=-1;if(pl.transform.position.x<14)side=1;cc.Move(Vector3.right*side*sp/60f);}
+    foreach(var f in EnemyProjectile.Flying)if(ids.Add(f))shots++;string s=stF.GetValue(g).ToString();w++;if(s!=last){if(t<6)path+=$" [{t:0.00} {s}]";last=s;w=0;}float h=(float)hp.GetValue(st);if(h<h0){if(t<6)path+=$" <{h0-h:0} at {t:0.00}>";h0=h;}
+    if(sp==0&&seen<40){if(s=="Windup"&&w==2){var to=g.transform.position-pl.transform.position;to.y=0;GenSetup.Put(pl,pl.transform.position+Vector3.up*.02f,to.normalized);}if(s=="Windup"&&(w==6||w==32)){Snap("m_w"+w);seen++;}if(s=="Volley"&&(w==1||w==5||w==11||w==17||w==25||w==35||w==44)){Snap("m_v"+w);seen++;}}}
+   Debug.Log($"CI mage {n}: shots {shots} damage {100-h0}{path}");clean();foreach(var f in EnemyProjectile.Flying.ToArray())Destroy(f.gameObject);yield return W(60);}
+  // a miss, hitting the floor and wall
+  {GenSetup.Put(pl,new Vector3(16.5f,.1f,28),Vector3.forward);var f=Instantiate(P("Fireball"),new Vector3(15.5f,1.6f,29),Quaternion.identity).GetComponent<EnemyProjectile>();f.Launch(Vector3.forward,11,4);for(int i=0;i<60;i++){yield return W(1);if(i==12||i==24||i==28||i==34)Snap("m_hit"+i);}}
+  // player chases it
+  {GenSetup.Put(pl,new Vector3(16.5f,.1f,6),Vector3.forward);hp.SetValue(st,50f);st.AddHealth(50);var g=S(16.5f,11);g.Wake();string l="";int catchAt=-1;for(int i=0;i<900;i++){yield return W(1);var to=g.transform.position-pl.transform.position;to.y=0;if(to.magnitude>1.2f)cc.Move(to.normalized*5f/60f);else if(catchAt<0)catchAt=i;if(i%45==0)l+=$" {to.magnitude:0.0}{stF.GetValue(g).ToString()[0]}";}Debug.Log("CI chased, reached at frame "+catchAt+l);clean();yield return W(60);}
+  // deaths
+  foreach(var (f,n) in new[]{(60f,"staff"),(225f,"shotgun")}){GenSetup.Put(pl,new Vector3(16.5f,.1f,4),Vector3.forward);var g=S(16.5f,7.5f);g.enabled=false;yield return W(20);var e=g.GetComponent<Enemy>();typeof(Enemy).GetField("comesApartAnyway",BF).SetValue(e,0f);for(int i=0;i<(f>200?8:1);i++)e.TakeDamage(f>200?5:15,g.transform.position-Vector3.up*.5f,Vector3.forward,f);for(int i=0;i<110;i++){yield return W(1);if(i==2||i==8||i==18||i==100)Snap("m_k"+n+i);}clean();yield return W(90);}
+  // interrupted
+  {GenSetup.Put(pl,new Vector3(16.5f,.1f,4),Vector3.forward);var g=S(16.5f,9);g.GetComponent<Enemy>();typeof(Enemy).GetField("_health",BF).SetValue(g.GetComponent<Enemy>(),99f);g.Wake();for(int i=0;i<400&&stF.GetValue(g).ToString()!="Volley";i++)yield return W(1);int b0=EnemyProjectile.Flying.Count;g.GetComponent<Enemy>().TakeDamage(1,g.transform.position,Vector3.forward,60);yield return W(40);Debug.Log("CI interrupted in burst: state "+stF.GetValue(g)+" shots then "+b0+" now "+EnemyProjectile.Flying.Count);clean();yield return W(60);}
+  // pack of 9 using the new slot
+  {GenSetup.Put(pl,new Vector3(16.5f,.1f,3),Vector3.forward);hp.SetValue(st,100f);var w=aw.gameObject.AddComponent<ArenaWaves>();foreach(var n in new[]{"room","spawnEffect"})typeof(ArenaWaves).GetField(n,BF).SetValue(w,typeof(ArenaWaves).GetField(n,BF).GetValue(aw));typeof(ArenaWaves).GetField("justThis",BF).SetValue(w,P("GoblinKnife"));typeof(ArenaWaves).GetField("mixedWith",BF).SetValue(w,P("GoblinClub"));typeof(ArenaWaves).GetField("andWith",BF).SetValue(w,P("GoblinMage"));typeof(ArenaWaves).GetField("startAt",BF).SetValue(w,5);
+   float lost=0;var sw=new System.Diagnostics.Stopwatch();float worst=0;int most=0;for(int i=0;i<900;i++){sw.Restart();yield return W(1);int busy=0;foreach(var x in FindObjectsByType<EnemyBrain>()){string q=stF.GetValue(x).ToString();if(q=="Windup"||q=="Lunge")busy++;}most=Mathf.Max(most,busy);if(i>60)worst=Mathf.Max(worst,(float)sw.Elapsed.TotalMilliseconds);float h=(float)hp.GetValue(st);lost+=100-h;hp.SetValue(st,100f);if(i==420||i==480||i==540||i==700)Snap("gk_pack"+i);}
+   var all=FindObjectsByType<EnemyBrain>();float close=99;foreach(var a in all)foreach(var b in all)if(a!=b)close=Mathf.Min(close,Vector3.Distance(a.transform.position,b.transform.position));Debug.Log("CI clubs in it "+all.Count(x=>x.name.StartsWith("GoblinClub")));Debug.Log($"CI pack {all.Length} standing still 15s: damage taken {lost} most attacking at once {most} closest pair {close:0.00} worst frame {worst:0.0}ms");}
+  SessionState.SetBool("proptest",false);EditorApplication.Exit(0);}
+}
