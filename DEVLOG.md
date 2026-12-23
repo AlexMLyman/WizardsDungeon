@@ -16,6 +16,8 @@ Halfway through, the camera started drifting on its own in play mode and I thoug
 
 Then the storm staff got its special, Skyfall. Press Q and the staff goes up, a huge purple storm cloud rolls out across the ceiling, the room goes dark, and lightning comes down on every enemy you can see while the whole game slows down for a second. It clears the room. In a normal three-block-high room you don't look up much, so you barely saw the cloud. Purple sparks raining down, in the room and down the screen, fixed that. Very happy with this one.
 
+Then a pass on pickups. The rule is now that a bottle's shape tells you what kind of thing it is, and its color tells you which one. Big two-chambered bottles are a lot of health (red) or mana (blue), small round ones a little. Every grenade is the same thin-necked flask in its element's color, and the antidote is a tall teal vial. All of them have the same plain glass and cork, so the liquid is the only color. Food all heals 10. Coins come in four sizes, from one coin up to a purse. Armor is clothing you pick up: a robe for a little, a quilted coat for a full bar. That's also the start of an idea for the first level, where picking up your own gear teaches you the game: find your boots, and now you can dash.
+
 ## 2026-12-22: Lightning, and why flat hits don't work
 
 The plan was runes for the book. That turned into a bigger question about how every weapon should look, so the runes can wait.

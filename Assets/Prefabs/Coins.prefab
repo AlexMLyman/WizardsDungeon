@@ -52,6 +52,10 @@ MonoBehaviour:
   armorAmount: 0
   manaAmount: 0
   scoreAmount: 10
+  isKey: 0
+  potion: 
+  curesPoison: 0
+  poisonImmunity: 0
   magnetDuration: 0.08
   magnetCurve:
     serializedVersion: 2

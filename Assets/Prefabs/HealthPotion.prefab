@@ -48,10 +48,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 858f408cfd400f8489afaf221985dd7c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Pickup
-  healthAmount: 25
+  healthAmount: 50
   armorAmount: 0
   manaAmount: 0
   scoreAmount: 0
+  isKey: 0
+  potion: 
+  curesPoison: 0
+  poisonImmunity: 0
   magnetDuration: 0.1
   magnetCurve:
     serializedVersion: 2
@@ -158,7 +162,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 0
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -599737805, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 5a05b780a8ab4ff8ba5c9760c748ea2b, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0

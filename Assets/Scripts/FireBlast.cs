@@ -43,8 +43,8 @@ public class FireBlast : PotionBurst
     [Tooltip("Seconds an enemy keeps burning after it was last in the fire.")]
     [SerializeField] private float afterburn = 2.5f;
     [Tooltip("Chance that an enemy the whoosh would kill panics instead (and isn't thrown), and chance that one the burning would kill does.")]
-    [SerializeField, Range(0f, 1f)] private float whooshPanic = 0.35f;
-    [SerializeField, Range(0f, 1f)] private float burnPanic = 0.6f;
+    [SerializeField, Range(0f, 1f)] private float whooshPanic = 0.5f;
+    [SerializeField, Range(0f, 1f)] private float burnPanic = 0.5f;
     [Tooltip("Seconds it runs about in a panic before it burns up.")]
     [SerializeField] private Vector2 panicTime = new Vector2(1.2f, 2.2f);
     [Tooltip("How strongly it burns once the whoosh is over (it flares to full with the whoosh).")]

@@ -48,7 +48,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 858f408cfd400f8489afaf221985dd7c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Pickup
-  healthAmount: 5
+  healthAmount: 10
   armorAmount: 0
   manaAmount: 0
   scoreAmount: 0

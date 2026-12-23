@@ -57,8 +57,8 @@ MonoBehaviour:
   burnTime: 3
   burnTick: 0.5
   burnDamage: 1
-  whooshPanic: 1
-  burnPanic: 1
+  whooshPanic: 0.5
+  burnPanic: 0.5
   burnStrength: 0.75
   fadeTime: 0.6
   shellDots: 360
