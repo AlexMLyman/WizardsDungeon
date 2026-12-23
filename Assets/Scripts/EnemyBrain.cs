@@ -16,7 +16,7 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody))]
 public class EnemyBrain : MonoBehaviour
 {
-    private enum State { Patrol, Fight, Windup, Lunge, Recover, Volley }
+    private enum State { Patrol, Fight, Windup, Lunge, Recover, Volley, Panic }
     private enum Attack { Shoot, Lunge, Swing }
     private const float FallSpeed = 14f;
 
@@ -42,6 +42,11 @@ public class EnemyBrain : MonoBehaviour
     [Header("Walk Animation")]
     [Tooltip("Shared speed for the walk-cycle animation (hop + waddle) at patrol speed; it speeds up when the enemy does. Kept in one place, driven by one phase value, so they can't drift out of sync with each other.")]
     [SerializeField] private float walkAnimSpeed = 2f;
+    [Tooltip("Whether fire that would kill it makes it run about in a panic for a moment first (goblins), rather than keep coming and drop (zombies).")]
+    [SerializeField] private bool panicsOnFire;
+    [Tooltip("On fire and panicking: how much faster than its chase speed it runs about, and how much faster its legs go.")]
+    [SerializeField] private float panicPace = 1.3f;
+    [SerializeField] private float panicLegs = 2.2f;
 
     [Header("Detection")]
     [Tooltip("How far this enemy can fire on the player.")]
@@ -149,6 +154,26 @@ public class EnemyBrain : MonoBehaviour
 
     /// <summary>Makes this one chase faster or slower than the others.</summary>
     public void ScaleChase(float by) => chaseSpeed *= by;
+
+    private float _slowFactor = 1f, _slowUntil;
+
+    /// <summary>
+    /// Slows it down for a while: it moves, and does everything (windups, attacks, its walk), at this share of
+    /// its speed. A stronger slow replaces a weaker one; the same or weaker one only makes it last longer.
+    /// </summary>
+    public void Slow(float factor, float duration)
+    {
+        factor = Mathf.Clamp(factor, 0.05f, 1f);
+        float now = Time.time;
+        if (now >= _slowUntil || factor < _slowFactor - 0.001f) { _slowFactor = factor; _slowUntil = now + duration; }
+        else _slowUntil = Mathf.Max(_slowUntil, now + duration);
+    }
+
+    /// <summary>The share of its speed it's going at: 1 unless it's slowed.</summary>
+    public float SlowFactor => Time.time < _slowUntil ? _slowFactor : 1f;
+    private float Dt => Time.deltaTime * SlowFactor;
+    private float FixedDt => Time.fixedDeltaTime * SlowFactor;
+    public bool PanicsOnFire => panicsOnFire;
 
     public bool IsMoving { get; private set; }
     public float WalkPhase { get; private set; }
@@ -267,6 +292,7 @@ public class EnemyBrain : MonoBehaviour
     private Vector3 _target;
     private float _speed;
     private float _nextMoveIn; // pause before picking another place to go
+    private float _panicSize = 1f; // bigger ones run farther
     private bool _awake;
     private float _pivotHeight = -1f; // above the ground, as placed in the level
     private Room _homeRoom;
@@ -343,7 +369,7 @@ public class EnemyBrain : MonoBehaviour
         // physics tick rate.
         if (IsMoving)
         {
-            WalkPhase += Time.deltaTime * walkAnimSpeed * _pace * (_speed / Mathf.Max(0.1f, moveSpeed));
+            WalkPhase += Dt * walkAnimSpeed * _pace * (_speed / Mathf.Max(0.1f, moveSpeed));
         }
 
         if (_player == null) return;
@@ -356,6 +382,44 @@ public class EnemyBrain : MonoBehaviour
             case State.Lunge: TickLunge(); break;
             case State.Recover: TickRecover(); break;
             case State.Volley: TickVolley(); break;
+            case State.Panic: TickPanic(); break;
+        }
+    }
+
+    /// <summary>On fire and about to die: runs about wildly, away from the player, then burns up (Enemy.BurnUp).</summary>
+    /// <param name="size">How big it is, 1 for a small goblin: bigger ones take longer strides.</param>
+    public void Panic(float time, float size)
+    {
+        _state = State.Panic;
+        _stateTimer = time;
+        _panicSize = Mathf.Max(1f, size);
+        _target = transform.position;
+        _nextMoveIn = 0f;
+        _speed = chaseSpeed * panicPace;
+        _pace = panicLegs / Mathf.Sqrt(_panicSize);
+        SetFlash(0f);
+    }
+
+    private void TickPanic()
+    {
+        _speed = chaseSpeed * panicPace * Mathf.Sqrt(_panicSize);
+        _stateTimer -= Dt;
+        if (_stateTimer <= 0f)
+        {
+            GetComponent<Enemy>().BurnUp();
+            return;
+        }
+        // A new way to run every moment, mostly away from the player, never far.
+        if ((_nextMoveIn -= Dt) > 0f && !Arrived) return;
+        _nextMoveIn = Random.Range(0.2f, 0.45f) * Mathf.Sqrt(_panicSize);
+        Vector3 here = transform.position, away = here - _player.position;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f) away = Random.insideUnitCircle.normalized;
+        for (int tries = 0; tries < 6; tries++)
+        {
+            Vector3 way = Quaternion.Euler(0f, Random.Range(-80f, 80f) + (tries > 2 ? 180f : 0f), 0f) * away.normalized;
+            Vector3 spot = here + way * (Random.Range(1.2f, 2.5f) * _panicSize);
+            if (CanWalk(here, spot)) { _target = spot; return; }
         }
     }
 
@@ -365,29 +429,29 @@ public class EnemyBrain : MonoBehaviour
         Vector3 next = current;
         if (_state == State.Lunge)
         {
-            if (!_lungeDone && DistanceToPlayer > Closest && !TryMove(_lungeWay * (lungeSpeed * Time.fixedDeltaTime), ref next)) Recover(); // ran into something
+            if (!_lungeDone && DistanceToPlayer > Closest && !TryMove(_lungeWay * (lungeSpeed * FixedDt), ref next)) Recover(); // ran into something
         }
         else if ((_state == State.Windup && attack != Attack.Swing) || _state == State.Volley)
         {
             if (_state == State.Windup && attack == Attack.Lunge && _stateTimer < windupDuration * duck)
-                TryMove(_skid * ((1f - _stateTimer / (windupDuration * duck)) * Time.fixedDeltaTime), ref next);
+                TryMove(_skid * ((1f - _stateTimer / (windupDuration * duck)) * FixedDt), ref next);
             else if (attack == Attack.Lunge && windupWalk > 0f)
             {
                 if (_stateTimer < windupDuration * aimsUntil && DistanceToPlayer > lungeReach)
-                    TryMove(_lungeWay * (chaseSpeed * windupWalk * Time.fixedDeltaTime) + StepApart(current), ref next);
+                    TryMove(_lungeWay * (chaseSpeed * windupWalk * FixedDt) + StepApart(current), ref next);
             }
             // Rears back, which also stops it filling the screen.
-            else if (attack == Attack.Lunge && DistanceToPlayer < lungeRange * 0.75f) TryMove(-_lungeWay * (fightSpeed * Time.fixedDeltaTime), ref next);
+            else if (attack == Attack.Lunge && DistanceToPlayer < lungeRange * 0.75f) TryMove(-_lungeWay * (fightSpeed * FixedDt), ref next);
         }
         else if (_state == State.Recover)
         {
-            if (HoppingBack) TryMove(_backWay * (hopBackSpeed * Time.fixedDeltaTime), ref next);
+            if (HoppingBack) TryMove(_backWay * (hopBackSpeed * FixedDt), ref next);
             else TryMove(StepApart(current), ref next); // a pack that lands in a heap spreads out again
         }
         else
         {
             Vector3 goal = new Vector3(_target.x, current.y, _target.z);
-            Vector3 step = Vector3.MoveTowards(current, goal, _speed * StepPush * Time.fixedDeltaTime) - current;
+            Vector3 step = Vector3.MoveTowards(current, goal, _speed * StepPush * FixedDt) - current;
             Vector3 apart = StepApart(current);
             // Being pushed into a wall by a neighbour mustn't stop it walking, or a crowd jams in doorways.
             // Failing that, slide along the wall, to get round corners.
@@ -398,7 +462,7 @@ public class EnemyBrain : MonoBehaviour
                 TryMove(apart, ref next);
             }
         }
-        IsMoving = (_state < State.Windup || attack == Attack.Swing) && (next - current).sqrMagnitude > 0.00001f;
+        IsMoving = (_state < State.Windup || _state == State.Panic || attack == Attack.Swing) && (next - current).sqrMagnitude > 0.00001f;
 
         // Follow ramps, and drop to the floor after being knocked off a ledge.
         LevelNav nav = LevelNav.Current;
@@ -406,7 +470,7 @@ public class EnemyBrain : MonoBehaviour
         {
             if (_pivotHeight < 0f) _pivotHeight = current.y - nav.GroundHeight(current);
             float y = nav.GroundHeight(next) + _pivotHeight;
-            next.y = y > current.y ? y : Mathf.MoveTowards(current.y, y, FallSpeed * Time.fixedDeltaTime);
+            next.y = y > current.y ? y : Mathf.MoveTowards(current.y, y, FallSpeed * Time.fixedDeltaTime); // falling isn't slowed
             if (next.y <= y && nav.IsOverLava(next) && GetComponent<Enemy>().FallInLava()) return;
         }
         if (next != current) _rigidbody.MovePosition(next);
@@ -436,7 +500,7 @@ public class EnemyBrain : MonoBehaviour
     private Vector3 StepApart(Vector3 current)
     {
         Vector3 step = Vector3.zero;
-        float shove = (mostAtOnce > 0 ? chaseSpeed * 0.8f : fightSpeed * 0.5f) * Time.fixedDeltaTime; // packs run faster, so have to push harder
+        float shove = (mostAtOnce > 0 ? chaseSpeed * 0.8f : fightSpeed * 0.5f) * FixedDt; // packs run faster, so have to push harder
         foreach (var other in Active)
         {
             if (other == this) continue;
@@ -476,7 +540,7 @@ public class EnemyBrain : MonoBehaviour
         }
 
         _speed = moveSpeed;
-        if (!Arrived || (_nextMoveIn -= Time.deltaTime) > 0f) return;
+        if (!Arrived || (_nextMoveIn -= Dt) > 0f) return;
         _nextMoveIn = Random.Range(0.5f, 2f);
         Vector2 offset = Random.insideUnitCircle * wanderRadius;
         Vector3 spot = _home + new Vector3(offset.x, 0f, offset.y);
@@ -485,7 +549,7 @@ public class EnemyBrain : MonoBehaviour
 
     private void TickFight()
     {
-        _stateTimer -= Time.deltaTime;
+        _stateTimer -= Dt;
         if (attack != Attack.Shoot)
         {
             Rush();
@@ -514,7 +578,7 @@ public class EnemyBrain : MonoBehaviour
             _speed = fightSpeed;
             _target = transform.position; // stop chasing
         }
-        if (!Arrived || (_nextMoveIn -= Time.deltaTime) > 0f) return;
+        if (!Arrived || (_nextMoveIn -= Dt) > 0f) return;
         _nextMoveIn = Random.Range(0f, 0.3f);
         PickFightingSpot();
     }
@@ -530,11 +594,11 @@ public class EnemyBrain : MonoBehaviour
             _fleeing = true;
             _nextMoveIn = 0f;
         }
-        _fled += Time.deltaTime;
+        _fled += Dt;
         if (distance > fleeWithin * 1.4f || _fled >= fleeFor) { _fleeing = false; return false; }
 
         _speed = chaseSpeed;
-        if (!Arrived && (_nextMoveIn -= Time.deltaTime) > 0f) return true;
+        if (!Arrived && (_nextMoveIn -= Dt) > 0f) return true;
         _nextMoveIn = 0.35f;
         Vector3 away = transform.position - _player.position;
         away.y = 0f;
@@ -604,7 +668,7 @@ public class EnemyBrain : MonoBehaviour
     {
         Zigzag();
         _speed = chaseSpeed * 0.8f;
-        if ((_nextMoveIn -= Time.deltaTime) > 0f) return true;
+        if ((_nextMoveIn -= Dt) > 0f) return true;
         _nextMoveIn = 0.15f;
         Vector3 away = -toPlayer.normalized * (lungeRange * 0.9f);
         // Stays where the player can see it, so that its windup isn't wasted behind their back.
@@ -635,7 +699,7 @@ public class EnemyBrain : MonoBehaviour
     {
         _speed = speed;
         Zigzag();
-        if ((_nextMoveIn -= Time.deltaTime) > 0f) return;
+        if ((_nextMoveIn -= Dt) > 0f) return;
         _nextMoveIn = 0.15f;
         Vector3 toPlayer = _player.position - transform.position;
         toPlayer.y = 0f;
@@ -659,7 +723,7 @@ public class EnemyBrain : MonoBehaviour
     private void TickLunge()
     {
         bool raised = IsRaised;
-        _stateTimer += Time.deltaTime;
+        _stateTimer += Dt;
         if (raised && !IsRaised) _firedAt = Time.time; // the swing itself, for EnemySquashHop
         Vector3 toPlayer = _player.position - transform.position;
         toPlayer.y = 0f;
@@ -703,7 +767,7 @@ public class EnemyBrain : MonoBehaviour
 
     private void TickRecover()
     {
-        _stateTimer += Time.deltaTime;
+        _stateTimer += Dt;
         if (_stateTimer < _restTime + (hopBackSpeed > 0f ? hopBackTime : 0f)) return;
         _state = State.Fight;
         _stateTimer = mostAtOnce > 0 ? Random.Range(0.2f, 1f) : 0f; // lets someone else have a turn
@@ -739,7 +803,7 @@ public class EnemyBrain : MonoBehaviour
             return;
         }
 
-        _stateTimer += Time.deltaTime;
+        _stateTimer += Dt;
         SetFlash(telegraphCurve.Evaluate(RearProgress));
         if (attack == Attack.Lunge && _stateTimer < windupDuration * aimsUntil)
         {
@@ -780,7 +844,7 @@ public class EnemyBrain : MonoBehaviour
 
     private void TickVolley()
     {
-        _stateTimer += Time.deltaTime;
+        _stateTimer += Dt;
         if (_stateTimer < burstGap) return;
         _stateTimer = 0f;
         if (_shotsLeft-- > 0) Fire();

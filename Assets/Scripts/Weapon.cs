@@ -245,6 +245,30 @@ public class Weapon : MonoBehaviour
         if (_bob != null) _bob.enabled = true;
     }
 
+    // Lifts this weapon by offset (casting a special), holds it, and lowers it again, with its bob paused the
+    // way the switch slides pause it. Real seconds, so slow motion doesn't drag it out.
+    public System.Collections.IEnumerator RaiseRoutine(Vector3 offset, float up, float hold, float down)
+    {
+        if (_bob != null) _bob.enabled = false;
+        Vector3 start = transform.localPosition, high = _restPosition + offset;
+        for (float t = 0f; t < up; t += Time.unscaledDeltaTime)
+        {
+            float k = Mathf.Clamp01(t / up);
+            transform.localPosition = Vector3.Lerp(start, high, 1f - (1f - k) * (1f - k));
+            yield return null;
+        }
+        transform.localPosition = high;
+        yield return new WaitForSecondsRealtime(hold);
+        for (float t = 0f; t < down; t += Time.unscaledDeltaTime)
+        {
+            float k = Mathf.Clamp01(t / down);
+            transform.localPosition = Vector3.Lerp(high, _restPosition, k * k * (3f - 2f * k));
+            yield return null;
+        }
+        transform.localPosition = _restPosition;
+        if (_bob != null) _bob.enabled = true;
+    }
+
     // Resolves the tracer's spawn point: the real muzzlePoint transform when assigned, otherwise a camera-relative fallback offset.
     protected Vector3 GetMuzzlePosition()
     {

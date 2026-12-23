@@ -567,6 +567,13 @@ private void FixedUpdate()
         _shove = distance * ShoveFade;
     }
 
+    /// <summary>A shove that also throws the player up a little, at this speed (m/s).</summary>
+    public void Shove(Vector3 distance, float lift){
+        if (IsDashInvulnerable) return;
+        Shove(distance);
+        _verticalVelocity = Mathf.Max(_verticalVelocity, lift);
+    }
+
     private void DashStartImpulse(){
         _dashFOVTarget = dashFOVAdd;   // aim for full amplitude
         _dashFOVTimer = dashFOVDuration;

@@ -36,7 +36,7 @@ public class PauseManager : MonoBehaviour{
         IsPaused = !IsPaused;
 
         if (pauseMenuUI != null) pauseMenuUI.SetActive(IsPaused);
-        Time.timeScale = IsPaused ? 0f : 1f;
+        Time.timeScale = IsPaused ? 0f : SlowMotion.Scale;
 
         Cursor.lockState = IsPaused ? CursorLockMode.None : CursorLockMode.Locked;
         Cursor.visible = IsPaused;

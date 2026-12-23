@@ -143,6 +143,8 @@ public class ElectricBomb : MonoBehaviour
     private void Awake() => _fullSize = transform.localScale;
 
     public ElectricColors Colors => colors;
+    public Material ArcMaterial => arcMaterial;
+    public ElectricSparks SparksPrefab => sparks;
 
     // From landing until it's gone: the discharge, then the fade.
     private float Life => duration + Mathf.Max(0.2f, fieldFade);
@@ -384,7 +386,8 @@ public class ElectricBomb : MonoBehaviour
         }
     }
 
-    private static Vector3[] Fibonacci(int count)
+    /// <summary>Directions spread evenly over a sphere.</summary>
+    public static Vector3[] Fibonacci(int count)
     {
         var dirs = new Vector3[count];
         float golden = Mathf.PI * (3f - Mathf.Sqrt(5f));
@@ -398,7 +401,8 @@ public class ElectricBomb : MonoBehaviour
         return dirs;
     }
 
-    private static float Hash(int i, int frame)
+    /// <summary>A repeatable random number from 0 to 1 for dot i in a given frame.</summary>
+    public static float Hash(int i, int frame)
     {
         uint h = (uint)(i * 73856093) ^ (uint)(frame * 19349663);
         h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;

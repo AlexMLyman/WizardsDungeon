@@ -1,0 +1,74 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &2170217317800150871
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6237837406503244216}
+  - component: {fileID: 3674185432965719704}
+  m_Layer: 0
+  m_Name: FireBlast
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6237837406503244216
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2170217317800150871}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3674185432965719704
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2170217317800150871}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 077851dd84bc7a446b4165a5acc035aa, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::FireBlast
+  light: {r: 1, g: 0.8392157, b: 0.3764706, a: 1}
+  mid: {r: 0.9411765, g: 0.47058824, b: 0.1254902, a: 1}
+  dark: {r: 0.5882353, g: 0.15686275, b: 0.078431375, a: 1}
+  dotMaterial: {fileID: 2100000, guid: efe0fd2a551297c44ad5724647c71805, type: 2}
+  radius: 4
+  whooshTime: 0.3
+  whooshWidth: 1.2
+  lift: 0.3
+  burstDamage: 40
+  burstForce: 450
+  burnTime: 3
+  burnTick: 0.5
+  burnDamage: 1
+  whooshPanic: 1
+  burnPanic: 1
+  burnStrength: 0.75
+  fadeTime: 0.6
+  shellDots: 360
+  shellSettle: 0.3
+  embersPerSecond: 50
+  emberLife: {x: 0.5, y: 1.2}
+  emberRise: 1.6
+  surfaces:
+    serializedVersion: 2
+    m_Bits: 9
+  enemies:
+    serializedVersion: 2
+    m_Bits: 64

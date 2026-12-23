@@ -123,6 +123,83 @@ public class Enemy : MonoBehaviour, IDamageable
     private ParticleSystem _trail;
     private const float HardHit = 20f; // m/s; only the shotgun throws this hard
     public bool IsDead => _isDead;
+    public float Health => _health;
+    /// <summary>How big it looks, 1 for a small knife goblin (its sprite, padding and all, is 3.8 m tall).</summary>
+    public float Size => _sprite != null ? Mathf.Clamp(_sprite.bounds.size.y / 3.8f, 0.5f, 3f) : 1f;
+    /// <summary>Frozen solid (Frozen): it doesn't move, act or stagger until it thaws.</summary>
+    public bool IsFrozen { get; private set; }
+
+    /// <summary>Freezes it where it stands. Not mid-throw or knockback (Frozen tries again next frame). True if it froze.</summary>
+    public bool Freeze()
+    {
+        if (_isDead || _thrown || _knockbackCoroutine != null) return false;
+        IsFrozen = true;
+        if (_squashHop != null) _squashHop.enabled = false;
+        if (_brain != null) _brain.enabled = false;
+        return true;
+    }
+
+    /// <summary>A little flinch that doesn't stop it, to show something hurt it.</summary>
+    public void Wince(float size = 1f)
+    {
+        if (!_isDead && _squashHop != null && _squashHop.enabled) _squashHop.Jolt(size);
+    }
+
+    /// <summary>Slows it to this share of its speed for a while (EnemyBrain.Slow).</summary>
+    public void Slow(float factor, float duration)
+    {
+        if (_brain != null && !_isDead) _brain.Slow(factor, duration);
+    }
+
+    public void Thaw()
+    {
+        if (!IsFrozen) return;
+        IsFrozen = false;
+        if (_isDead) return;
+        if (_squashHop != null) _squashHop.enabled = true;
+        if (_brain != null) _brain.enabled = true;
+    }
+
+    /// <summary>Panicking on fire: it burns up when the panic ends, and any hit finishes it.</summary>
+    public bool Doomed { get; private set; }
+
+    /// <summary>
+    /// Runs about in a panic for a while, then burns up (Burning). Only kinds that panic (EnemyBrain's Panics On
+    /// Fire: goblins, not zombies), and only if it's free to run: not mid-throw or knocked back. True if it panicked.
+    /// </summary>
+    public bool Panic(float time, Vector3 from)
+    {
+        if (_isDead || Doomed || _thrown || _brain == null || !_brain.enabled || !_brain.PanicsOnFire) return false;
+        Doomed = true;
+        _health = Mathf.Min(_health, 0.01f);
+        _brain.Wake();
+        _brain.Panic(time, Size);
+        return true;
+    }
+
+    /// <summary>
+    /// Damage over time, from burning or poison: no stagger or knockback, so it keeps coming. Drops where it
+    /// stands if it dies.
+    /// </summary>
+    public void TakeDamageOverTime(float damage)
+    {
+        if (_isDead) return;
+        if (_brain != null) _brain.Wake();
+        _health -= damage;
+        if (_health > 0f) return;
+        // Dying of poison it melts instead (Die), without the usual burst.
+        if (!(TryGetComponent(out Poisoned poisoned) && poisoned.Poisoning)) Burst(transform.position, Vector3.up, 14);
+        Die(transform.position + Vector3.up * 0.2f, Vector3.down, 1f);
+    }
+
+    /// <summary>The end of a panic: drops where it stands.</summary>
+    public void BurnUp()
+    {
+        if (_isDead) return;
+        _health = 0f;
+        Burst(transform.position, Vector3.up, 14);
+        Die(transform.position + Vector3.up * 0.2f, Vector3.down, 1f);
+    }
     private Rigidbody _rigidbody;
     private EnemySquashHop _squashHop;
     private EnemyBrain _brain;
@@ -189,6 +266,7 @@ public class Enemy : MonoBehaviour, IDamageable
         if (_isDead) return;
 
         if (_brain != null) _brain.Wake();
+        if (Doomed) damageAmount = Mathf.Max(damageAmount, _health);   // panicking on fire: any hit finishes it
         _health -= damageAmount;
         if (_health <= 0f)
         {
@@ -198,7 +276,11 @@ public class Enemy : MonoBehaviour, IDamageable
         else if (hitStuffing > 0) Burst(hitPoint, -hitDirection, hitStuffing);
         if (_isDead) return;
 
-        if (_thrown)
+        if (IsFrozen)
+        {
+            // Frozen solid: it takes the hit where it stands.
+        }
+        else if (_thrown)
         {
             // Knocked on through the air, rather than stopped in it.
             _rigidbody.AddForce(hitDirection.normalized * force * hitForceMultiplier, ForceMode.Impulse);
@@ -219,6 +301,8 @@ public class Enemy : MonoBehaviour, IDamageable
     {
         if (_isDead) return;
         if (_brain != null) _brain.Wake();
+        if (Doomed) damage = Mathf.Max(damage, _health);
+        IsFrozen = false;   // knocked out of the ice
         _health -= damage;
         if (_health <= 0f)
         {
@@ -387,6 +471,24 @@ public class Enemy : MonoBehaviour, IDamageable
     {
         float air = _sprite != null ? _sprite.transform.position.y - transform.position.y : 0f; // partway through a leap
         StopActing();
+        if (!IsFrozen && _sprite != null && TryGetComponent(out Poisoned poisoned) && poisoned.Poisoning)
+        {
+            // Died of poison: it melts into a puddle.
+            poisoned.Melt(_sprite);
+            GameEventManager.EnemyKilled();
+            Destroy(gameObject);
+            return;
+        }
+        if (IsFrozen && _sprite != null)
+        {
+            // Frozen solid: it shatters, ice and all (Frozen adds the ice shards).
+            float floor = Physics.Raycast(transform.position, Vector3.down, out RaycastHit ground, 4f, groundLayerMask, QueryTriggerInteraction.Ignore)
+                ? ground.point.y : transform.position.y - 1f;
+            SpritePieces.Shatter(_sprite, floor, hitDirection.normalized * 0.5f, 0f);
+            GameEventManager.EnemyKilled();
+            Destroy(gameObject);
+            return;
+        }
         Vector3 launch = Vector3.ClampMagnitude(hitDirection.normalized * force * deathForceMultiplier / _rigidbody.mass, maxLaunch);
         bool whole = _parts != null && _sprite != null && !ComesApart(hitPoint, launch.magnitude, pushed);
         if (_parts != null && _sprite != null && !whole)

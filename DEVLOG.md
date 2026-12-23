@@ -2,6 +2,20 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-23: Potions, and calling down a storm
+
+Potion grenades are in: fire, ice and poison. G or the right bumper throws the next one. They smash on whatever they hit, no bouncing. I wanted each one to feel unmistakably like its element, not three colors of the same blast.
+
+Fire was the most fun. Enemies keep burning after they leave the flames, and they keep fighting while they do. Then I remembered Broforce, where a dying enemy sometimes lives just long enough to do something silly, so now goblins that the fire is about to kill sometimes run off in a panic and burn up. Zombies don't. They just keep shambling at you on fire, which is somehow even better. The first version had goblins running towards me if the potion landed behind them, and the big club goblin ran like a little one, so both got fixed. The potions don't hurt you, but throw one at your own feet and it knocks you back.
+
+Ice freezes enemies inside a big block of ice, the classic cartoon look. The first block floated and slid around as I moved, so now it's flat on the sprite. When they thaw they're slow for a moment, which meant building a slow for every enemy, and poison uses it too.
+
+Poison took the most tries. The cloud was too big and didn't seem to do anything. Now poisoned enemies wince and give off green bubbles, take more damage while they're still in the cloud, and melt into a bubbling puddle when they die. Still tuning it.
+
+Halfway through, the camera started drifting on its own in play mode and I thought we'd broken the input. First I blamed an old controller I'd thought was dead, which I'd jostled in its box and which had paired itself. It wasn't that, but something over Bluetooth was. Turning Bluetooth off fixed it.
+
+Then the storm staff got its special, Skyfall. Press Q and the staff goes up, a huge purple storm cloud rolls out across the ceiling, the room goes dark, and lightning comes down on every enemy you can see while the whole game slows down for a second. It clears the room. In a normal three-block-high room you don't look up much, so you barely saw the cloud. Purple sparks raining down, in the room and down the screen, fixed that. Very happy with this one.
+
 ## 2026-12-22: Lightning, and why flat hits don't work
 
 The plan was runes for the book. That turned into a bigger question about how every weapon should look, so the runes can wait.

@@ -7,6 +7,7 @@ public class HitPause : MonoBehaviour
     private const float Slowed = 0.05f;
 
     private static HitPause _current;
+    public static bool Active => _current != null;
 
     /// <param name="seconds">Real seconds. 0 does nothing.</param>
     public static void Play(float seconds)
@@ -23,9 +24,10 @@ public class HitPause : MonoBehaviour
         Destroy(gameObject);
     }
 
-    // Also when the scene changes, so the game can't be left slow.
+    // Also when the scene changes, so the game can't be left slow. Back to slow motion if there is some.
     private void OnDestroy()
     {
-        if (!PauseManager.IsPaused) Time.timeScale = 1f;
+        if (_current == this) _current = null;
+        if (!PauseManager.IsPaused) Time.timeScale = SlowMotion.Scale;
     }
 }

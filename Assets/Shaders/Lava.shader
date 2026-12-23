@@ -29,6 +29,10 @@ Shader "Custom/Lava"
         #include "Dither.hlsl"
         #include "PushRing.hlsl"
         #include "ElectricField.hlsl"
+        #include "FireField.hlsl"
+        #include "PoisonField.hlsl"
+        #include "FrostField.hlsl"
+        #include "StormField.hlsl"
 
         TEXTURE2D(_Noise);
         SAMPLER(sampler_Noise);
@@ -109,6 +113,10 @@ Shader "Custom/Lava"
                 n = dot(n, _WorldSpaceCameraPos - input.positionWS) < 0 ? -n : n;
                 if (_PushRing.w > 0) lava.rgb = PushRing(lava.rgb, input.positionWS, n);
                 if (_ShockAt.w > 0) lava.rgb = ElectricField(lava.rgb, input.positionWS, n);
+                if (_FireAt.w > 0) lava.rgb = FireField(lava.rgb, input.positionWS, n);
+                if (_PoisonAt.w > 0) lava.rgb = PoisonField(lava.rgb, input.positionWS, n);
+                if (_IceAt.w > 0) lava.rgb = FrostField(lava.rgb, input.positionWS, n);
+                if (_StormAt.w > 0) lava.rgb = StormField(lava.rgb, input.positionWS, n);
                 return lava;
             }
             ENDHLSL

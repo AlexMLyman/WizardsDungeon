@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1 &6911875750858770751
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6214845134566264631}
+  - component: {fileID: 7195265690997775987}
+  m_Layer: 0
+  m_Name: PoisonCloud
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6214845134566264631
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6911875750858770751}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7195265690997775987
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6911875750858770751}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00d5d53d814baa045ab5f1b531c55763, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PoisonCloud
+  light: {r: 0.6745098, g: 0.9254902, b: 0.5647059, a: 1}
+  mid: {r: 0.34509805, g: 0.74509805, b: 0.20392157, a: 1}
+  dark: {r: 0.078431375, g: 0.34509805, b: 0.14901961, a: 1}
+  dotMaterial: {fileID: 2100000, guid: efe0fd2a551297c44ad5724647c71805, type: 2}
+  radius: 3.5
+  creepTime: 1.2
+  lingerTime: 5
+  fadeTime: 1.2
+  height: 0.8
+  puffs: 18
+  puffSize: {x: 0.35, y: 0.7}
+  density: 0.4
+  churnRate: 8
+  globs: 10
+  globSpeed: {x: 2.5, y: 5.5}
+  globGravity: 14
+  splatSize: {x: 0.3, y: 0.55}
+  tick: 0.5
+  cloudDamage: 4.5
+  afterDamage: 2.25
+  afterPoison: 3
+  bubblesPerSecond: 7
+  playerPush: 1.5
+  playerLift: 1.5
+  surfaces:
+    serializedVersion: 2
+    m_Bits: 9
+  enemies:
+    serializedVersion: 2
+    m_Bits: 64

@@ -21,6 +21,8 @@ public class Pickup : MonoBehaviour
     [SerializeField] private int scoreAmount = 0;
     [Tooltip("This is a key for a KeyDoor.")]
     [SerializeField] private bool isKey = false;
+    [Tooltip("A potion grenade of this kind (a name in the player's PotionBag), or empty for none.")]
+    [SerializeField] private string potion = "";
 
     [Tooltip("Stops poison. Left where it is if the player isn't poisoned and has nothing else to gain from it.")]
     [SerializeField] private bool curesPoison = false;
@@ -146,6 +148,7 @@ public class Pickup : MonoBehaviour
         if (armorAmount > 0f && playerStats.HasRoomForArmor()) return true;
         if (manaAmount > 0f && playerStats.HasRoomForMana()) return true;
         if (scoreAmount > 0 || isKey) return true;
+        if (!string.IsNullOrEmpty(potion) && playerStats.TryGetComponent(out PotionBag bag) && bag.HasRoom(potion)) return true;
         if (curesPoison && playerStats.IsPoisoned) return true;
         return false;
     }
@@ -162,6 +165,8 @@ public class Pickup : MonoBehaviour
         if (armorAmount > 0f && playerStats.AddArmor(armorAmount)) grantedAnything = true;
         if (manaAmount > 0f && playerStats.AddMana(manaAmount)) grantedAnything = true;
         if (scoreAmount > 0 && playerStats.AddScore(scoreAmount)) grantedAnything = true;
+
+        if (!string.IsNullOrEmpty(potion) && playerStats.TryGetComponent(out PotionBag potions) && potions.Add(potion)) grantedAnything = true;
 
         if (isKey)
         {

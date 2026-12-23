@@ -492,6 +492,63 @@ mental model**:
   enemies it visibly touched. **A direct hit** does `directDamage` 10 and charges the enemy: every zap reaches it wherever the whoosh
   threw it, so 10 + 25 + 5 x 1.5 = 42.5 kills a gray zombie (40) by the end of the blast (tested three times).
 
+## Potion grenades and status effects (2026-12-23)
+
+**Throwing.** `PotionBag` on the player: a queue of potions (`kinds` by name, `startWith`), thrown with the `Throw` action
+(G, right bumper) as a `ThrownPotion` that flies (no bounce) and shatters on first contact, then starts its `PotionBurst`
+(`Begin(point, normal)`). `PotionHUD` shows the next one's icon. Pickups add to the queue (`Pickup.potion`). Test switch
+**Infinite** (on in all three scenes): every throw is `infiniteKind` (Poison now; set it to whichever potion is being worked on)
+and nothing is used up; the HUD shows INF. Bottles are recolored 32 Rogues potions in `Assets/Sprites/potions/` (the sheet is untouched).
+Potions never hurt the player but push them back when close: `PotionBurst.PushPlayer` (`FirstPersonController.Shove(distance, lift)`
+plus a camera knock and shake), strongest at the middle, nothing through walls.
+
+**Fire** (`FireBlast`, approved): a whoosh of fireball puffs and bouncing sparks, standing flames (`PixelFire`), and `FireField.hlsl`
+on the surfaces. The whoosh hits 40 with force 450. Enemies it reaches catch fire (`Burning`): 1 damage per 0.5 s (via
+`Enemy.TakeDamageOverTime`, which never staggers), for 2.5 s after leaving the fire, flames at their feet scaled by `Enemy.Size`.
+**Panic** (Alex: Broforce): an enemy fire would kill may run instead, if its `EnemyBrain.panicsOnFire` is on (the four goblins;
+zombies and the Phantom keep coming). It runs wildly away from the player (not the blast) in the `Panic` state, can't attack, any
+hit finishes it, and after `panicTime` it burns up. Distances scale with its size. `whooshPanic`/`burnPanic` default 0.35/0.6;
+**both are 1 on the prefab for testing**, waiting for Alex's numbers.
+
+**Ice** (`IceBurst`, approved): frost needles race out over the floor (`FrostField.hlsl`; on walls it thins with height, rim
+included), crystal spikes (`IceShards.Spike`) and shards. 15 damage; enemies are frozen 3 s (`Frozen`), encased in an ice block
+drawn in the sprite's own plane (so no parallax) from the floor to just over the collider, flat-topped. A kill while frozen
+shatters it (`SpritePieces.Shatter`). On thaw: shards crack off and it's slowed to half speed for 1.5 s, the icy tint fading.
+
+**Poison** (`PoisonCloud`): green globs splat around, a low cloud of puffs (radius 3.5 m, 5 s) that sinks to the floor, and
+`PoisonField.hlsl` haze, bubbles and splats. Poisoned enemies (`Poisoned`) take `cloudDamage` 4.5 per 0.5 s tick while still in
+the cloud and `afterDamage` 2.25 for 3 s after leaving, move at 70% speed, are tinted sick green, and each tick wince
+(`Enemy.Wince(0.4)`, a small `EnemySquashHop.Jolt`), flash and give off 3 bubbles; bubbles rise between ticks too. Killed while
+poisoned, they melt (`PoisonMelt`: the sprite slumps into the floor and leaves a bubbling puddle) instead of the usual death burst.
+
+**Slow** (`EnemyBrain.Slow(factor, seconds)`, also `Enemy.Slow`): scales all brain timing (`Dt`/`FixedDt`) except falling. A
+stronger slow replaces a weaker one; the same or weaker only lasts longer. Used by the thaw and by poison.
+
+**Fields in the shaders:** each potion's look on surfaces is a `*Field.hlsl` included by `EnvironmentTile` and `Lava`, driven by
+globals the newest burst of that kind owns (cleared in `OnDestroy`). Avoid HLSL keywords as names (`flat`, `patch` broke builds).
+
+## Skyfall, the storm staff's special (2026-12-23)
+
+`Heavy` action (Q, middle mouse, left bumper; the bumper was moved from the unused `Block`). `BombLauncher.TrySpecial` spends
+`cost` mana (the full 100-point bar; test switch **Free Special** is on in all three scenes), raises the staff
+(`Weapon.RaiseRoutine`, real time, bob paused like the switch slides) and starts a `StormCall`. Settings are on the staff under
+Special: Skyfall.
+- **Cloud:** `StormField.hlsl` (same include pattern as the potions) churns a dithered cloud on every ceiling within `radius`
+  (20 m) of the player, with a bright front as it spreads over `gather` (0.6 s); floors and walls underneath are dimmed (dithered
+  `color * 0.35`, not tinted: tinting turned the floor purple). Puffs of cloud dots hang under the ceiling. Bolt landings flash a
+  ring on the floor (`_StormHits`, 6 slots).
+- **Rain:** world-pixel streaks fall within `rainRadius` of the player (none within 3 m: near the camera dots are big blocks), and
+  `ScreenRain` draws streaks and lens drops on an overlay canvas (sortingOrder -1, under the HUD) at the screen effects' pixel size
+  (101 high). Alex: "This is great."
+- **Strikes:** every live enemy within `radius` with a clear line from the camera, nearest first, `strikeGap` apart (all within
+  `strikeTime`), plus `extraStrikes` onto empty floor. Each bolt is drawn with `ArcPixels` (jagged walk re-made every 1/20 s, forks,
+  white flash then fading) from the cloud to the enemy's collider centre and does `damage` 100 with force upward, sparks, arcs to
+  nearby surfaces, and breaks breakables within `smashRadius`.
+- **Slow motion:** the first bolt starts `SlowMotion` (0.3 speed for 0.6 real s, easing back over 0.4 s; `fixedDeltaTime` scaled with
+  it), a short hit pause and a full shake. `HitPause` and `PauseManager` now return to `SlowMotion.Scale`, not 1.
+- Tested in batch: 8 enemies including two 40-health zombies all died. The staff raise isn't visible in batch shots (only the main
+  camera is captured) and hasn't been checked.
+
 ## Going unlit: lights and muzzle flash removed
 
 Explicit user decision: **this game is going fully unlit, for both performance and aesthetic

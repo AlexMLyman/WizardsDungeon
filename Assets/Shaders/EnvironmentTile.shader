@@ -21,6 +21,10 @@ Shader "Custom/EnvironmentTile"
         #include "Dither.hlsl"
         #include "PushRing.hlsl"
         #include "ElectricField.hlsl"
+        #include "FireField.hlsl"
+        #include "PoisonField.hlsl"
+        #include "FrostField.hlsl"
+        #include "StormField.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -119,6 +123,10 @@ Shader "Custom/EnvironmentTile"
                 color *= mask;
                 if (_PushRing.w > 0) color = PushRing(color, input.positionWS, n);
                 if (_ShockAt.w > 0) color = ElectricField(color, input.positionWS, n);
+                if (_FireAt.w > 0) color = FireField(color, input.positionWS, n);
+                if (_PoisonAt.w > 0) color = PoisonField(color, input.positionWS, n);
+                if (_IceAt.w > 0) color = FrostField(color, input.positionWS, n);
+                if (_StormAt.w > 0) color = StormField(color, input.positionWS, n);
                 return half4(color, 1);
             }
             ENDHLSL

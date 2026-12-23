@@ -35,6 +35,8 @@ If this disagrees with `DESIGN.md` or with Alex, they win. Update **Where things
 
 **Now: the weapon overhaul.** The plan is in `DESIGN.md` under Combat.
 
+**Potions and the storm staff's special (2026-12-23):** fire, ice and poison potion grenades and the Skyfall special are built and committed; details in PROJECT_NOTES "Potion grenades and status effects" and "Skyfall". Fire and ice approved; poison just retuned (cloud 3.5 m, 4.5 per tick inside, 2.25 after, 3 bubbles a sting), not yet judged. Skyfall: Alex "This is great. Let's keep this for now." **Test switches still on:** Infinite potions (kind Poison) and Free Special in all three scenes, and both panic chances at 1 on `FireBlast` (defaults 0.35/0.6). Ask Alex before turning them off or for final values. Open: phantom panic, enemies avoiding danger areas, feedback when the special isn't ready, the potion HUD in Starter.
+
 **Electric bomb launcher (2026-12-22):** "StormStaff", `BombLauncher` + `ElectricBomb`, weapon 4; details in PROJECT_NOTES "Weapons roster". Alex: the playtest "feels okay now". Blast cut to 2.6 m; it should end up smaller than the potion grenades. The staff's ball, crawl and pop, the hit radius and the direct-hit charge are done; Alex calls it the one weapon that looks good. Next: potion grenades (reusing the bomb's sphere, field, whoosh and danger-area ideas), then this weapon's special. The Arena's `steady` waves (1-3 of a shuffled roster of all five enemies, no escalation) are for testing weapon feel. The flat-lightning files and `StaffElectricHit`/`ElectricHit` were deleted. Electric colors: violet, not formally chosen.
 
 Shot visuals so far:

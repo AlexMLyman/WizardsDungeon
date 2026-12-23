@@ -50,7 +50,8 @@ public class EnemySquashHop : MonoBehaviour
     private float _joltedAt = float.NegativeInfinity;
 
     /// <summary>A quick hard shudder, for a hit that doesn't stop it.</summary>
-    public void Jolt() => _joltedAt = Time.time;
+    public void Jolt(float size = 1f) { _joltedAt = Time.time; _joltSize = size; }
+    private float _joltSize = 1f;
 
     // The rest pose is read once. Reading it again on every enable would keep a half-squashed pose
     // for good if a hit interrupted the windup.
@@ -76,7 +77,7 @@ public class EnemySquashHop : MonoBehaviour
     {
         Pose();
         float jolt = 1f - (Time.time - _joltedAt) / JoltTime;
-        if (jolt > 0f) transform.localPosition += transform.localRotation * Vector3.right * ((int)(Time.time * 30f) % 2 == 0 ? JoltSize : -JoltSize) * jolt / transform.parent.lossyScale.x;
+        if (jolt > 0f) transform.localPosition += transform.localRotation * Vector3.right * ((int)(Time.time * 30f) % 2 == 0 ? JoltSize : -JoltSize) * (jolt * _joltSize) / transform.parent.lossyScale.x;
         if (_brain == null || _brain.Air <= 0f) return;
         // A leap is on top of everything else, and comes down exactly when the brain says so.
         transform.localPosition = new Vector3(transform.localPosition.x, (_look != null && _look.LeansFromFeet ? transform.localPosition.y : _basePosition.y) + _brain.Air / transform.parent.lossyScale.y, transform.localPosition.z);

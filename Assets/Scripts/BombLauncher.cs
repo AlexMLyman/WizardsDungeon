@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 /// <summary>
 /// The electric bomb launcher: lobs an ElectricBomb that splats on the first thing it touches and then
@@ -10,6 +11,8 @@ using UnityEngine;
 /// Weapon Damage and Impact Force are the whoosh's: what every enemy it reaches takes, once. The small zaps after
 /// it are set on the bomb prefab.
 /// (Hold-to-charge, fire-on-release was tried on 2026-12-22 and dropped.)
+/// Its special, Skyfall (the Heavy action: Q, the middle mouse button or the left bumper), spends a full mana bar:
+/// the staff is raised and a storm cloud calls lightning down on every enemy in view (StormCall).
 /// </summary>
 public class BombLauncher : Weapon
 {
@@ -37,6 +40,16 @@ public class BombLauncher : Weapon
     [Tooltip("Where the climb starts, from the staff's foot (0) to its head (1); the foot is off the bottom of the screen.")]
     [SerializeField, Range(0f, 0.9f)] private float crawlFrom = 0.25f;
 
+    [Header("Special: Skyfall")]
+    [SerializeField] private StormCall.Settings skyfall = new();
+    [Tooltip("How far the staff is lifted as it's cast.")]
+    [SerializeField] private Vector3 raise = new Vector3(0f, 0.12f, 0f);
+    [Tooltip("Test switch: the special costs no mana.")]
+    [SerializeField] private bool freeSpecial;
+
+    private InputAction _special;
+    private StormCall _storm;
+
     private Vector3 _chargeFull;
     private ElectricBolt _chargeBolt;
     private ElectricBomb _live;
@@ -52,7 +65,7 @@ public class BombLauncher : Weapon
 
     private float TimeToReady => _live != null ? Mathf.Max(0f, _live.TimeLeft - readyEarly) : Mathf.Max(0f, fireCooldownTimer);
 
-    protected override bool CanFire() => _live == null || _live.TimeLeft <= readyEarly;
+    protected override bool CanFire() => (_storm == null || !_storm.Casting) && (_live == null || _live.TimeLeft <= readyEarly);
 
     public override float CooldownProgress => _live != null ? _live.Readiness(readyEarly) : base.CooldownProgress;
 
@@ -163,6 +176,15 @@ public class BombLauncher : Weapon
         }
     }
 
+    // A full mana bar (or the test switch), and not while one is still going.
+    private void TrySpecial()
+    {
+        if (_storm != null || cameraTransform == null || bombPrefab == null) return;
+        if (!freeSpecial && (_playerStats == null || !_playerStats.ConsumeMana(skyfall.cost))) return;
+        StartCoroutine(RaiseRoutine(raise, 0.12f, skyfall.gather + 0.25f, 0.35f));
+        _storm = StormCall.Cast(skyfall, cameraTransform, bombPrefab.ArcMaterial, bombPrefab.SparksPrefab, bombPrefab.Colors);
+    }
+
     protected override void Fire()
     {
         PlayFireEffects();
@@ -177,6 +199,12 @@ public class BombLauncher : Weapon
 
     private void Update()
     {
+        if (_special == null)
+        {
+            var input = FindFirstObjectByType<PlayerInput>();
+            _special = input != null ? input.actions.FindAction("Heavy") : null;
+        }
+        if (_special != null && Time.timeScale > 0f && !PauseManager.IsPaused && _special.WasPressedThisFrame()) TrySpecial();
         if (charge == null) return;
         // Nothing in the head while it recharges; when it's ready the ball pops in, crackling hard, and settles.
         bool ready = CooldownProgress >= 1f && CanFire();

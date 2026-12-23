@@ -145,6 +145,7 @@ MonoBehaviour:
   preferredDistance: 10
   bodyRadius: 0.45
   walkAnimSpeed: 6
+  panicsOnFire: 1
   attackRange: 17
   losBlockingLayers:
     serializedVersion: 2
