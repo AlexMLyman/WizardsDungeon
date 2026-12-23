@@ -35,7 +35,7 @@ If this disagrees with `DESIGN.md` or with Alex, they win. Update **Where things
 
 **Now: the weapon overhaul.** The plan is in `DESIGN.md` under Combat.
 
-**Electric bomb launcher (2026-12-22):** "StormStaff", `BombLauncher` + `ElectricBomb`, weapon 4; details in PROJECT_NOTES "Weapons roster". Alex: the playtest "feels okay now". Blast cut to 2.6 m; it should end up smaller than the potion grenades. Next on it: the ball in the staff's cage should not show while recharging, then read clearly as ready, and not show through the cross staff's checkered cage as a white circle. The Arena's `steady` waves (1-3 of a shuffled roster of all five enemies, no escalation) are for testing weapon feel. The flat-lightning files and `StaffElectricHit`/`ElectricHit` were deleted. Electric colors: violet, not formally chosen.
+**Electric bomb launcher (2026-12-22):** "StormStaff", `BombLauncher` + `ElectricBomb`, weapon 4; details in PROJECT_NOTES "Weapons roster". Alex: the playtest "feels okay now". Blast cut to 2.6 m; it should end up smaller than the potion grenades. The staff's ball, crawl and pop, the hit radius and the direct-hit charge are done; Alex calls it the one weapon that looks good. Next: potion grenades (reusing the bomb's sphere, field, whoosh and danger-area ideas), then this weapon's special. The Arena's `steady` waves (1-3 of a shuffled roster of all five enemies, no escalation) are for testing weapon feel. The flat-lightning files and `StaffElectricHit`/`ElectricHit` were deleted. Electric colors: violet, not formally chosen.
 
 Shot visuals so far:
 

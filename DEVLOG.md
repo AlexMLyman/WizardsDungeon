@@ -18,6 +18,8 @@ The real problem was that the blast didn't look like it could do what it did. An
 
 Then I cut it back down. The blast lasts half a second, you can fire again just as it fades, and the damage is dead simple: one hard hit as the whoosh reaches you (enough for any goblin) and a few small zaps after. Barrels and pots inside it explode. It's still meant to get smaller, because the potion grenades later should be the big boom.
 
+The last touches were on the staff itself. The ball in its cage used to grow back slowly, which made it hard to tell when you could fire. Now the cage is empty while it recharges, a little spark snakes up the shaft, and the ball pops in when it's ready. That pop is my favorite part. A few of its crackles are drawn in front of the cage bars, so it looks like it's inside the cage. A direct hit now charges the enemy, so the zaps chase it even after it's thrown, and even the toughest zombie dies.
+
 Funny bug: smashed barrel pieces could get a rounding error that sent them backwards, twice as far every frame, until they were trillions of meters away and Unity filled the console with complaints.
 
 The test arena doesn't get harder any more. It just sends one to three of each enemy in turn, because now I'm testing how the weapons feel, not how the fights escalate.

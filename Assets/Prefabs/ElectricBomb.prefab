@@ -275,6 +275,7 @@ MonoBehaviour:
   arcMaterial: {fileID: 2100000, guid: efe0fd2a551297c44ad5724647c71805, type: 2}
   gravity: 14
   radius: 0.15
+  enemyRadius: 0.45
   maxFlightTime: 4
   duration: 0.5
   pulseEvery: 0.25
@@ -290,6 +291,7 @@ MonoBehaviour:
   pulsePop: 1.4
   popEase: 5
   growTime: 0.2
+  directDamage: 10
   zaps: 5
   zapDamage: 1.5
   zapForce: 40

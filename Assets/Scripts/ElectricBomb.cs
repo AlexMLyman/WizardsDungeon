@@ -6,8 +6,9 @@ using UnityEngine;
 /// touches, then sits there crackling and sends out arcs in pulses: a big one at once,
 /// then smaller ones, further apart, until it's spent (the arcs are only for show). Damage is simple: the whoosh
 /// hits every enemy it reaches once, hard (Weapon Damage on the launcher) and throws it outward; then a few small
-/// zaps hurt whatever is still inside. A direct hit isn't extra: the bomb drops to the floor under the enemy and
-/// its whoosh does the rest.
+/// zaps hurt whatever is still inside. A direct hit does a little more and charges the enemy: the zaps follow it
+/// wherever the whoosh throws it, so a direct hit kills even the toughest zombie (40) by the end. The bomb then
+/// drops to the floor under the enemy.
 /// While it discharges it is a sphere of electricity, like a plasma ball: thin tendrils keep crackling out from
 /// the knot in the middle to the sphere's edge, and every floor and wall inside the sphere crackles (the field,
 /// drawn by the environment shaders from ElectricField.hlsl), starting with a shockwave racing out to the edge. The sphere itself
@@ -22,8 +23,10 @@ public class ElectricBomb : MonoBehaviour
 
     [Header("Flight")]
     [SerializeField] private float gravity = 14f;
-    [Tooltip("How fat it is for hitting things, in meters.")]
+    [Tooltip("How fat it is for hitting walls and floors, in meters: small, so it gets through doorways.")]
     [SerializeField] private float radius = 0.15f;
+    [Tooltip("How fat it is for hitting enemies, in meters: about as big as it looks, so it smashes into anything it seems to touch.")]
+    [SerializeField] private float enemyRadius = 0.45f;
     [SerializeField] private float maxFlightTime = 4f;
 
     [Header("Discharge")]
@@ -49,6 +52,9 @@ public class ElectricBomb : MonoBehaviour
     [SerializeField] private float popEase = 5f;
     [Tooltip("Seconds to swell from the size it left the staff at to its own.")]
     [SerializeField] private float growTime = 0.2f;
+
+    [Tooltip("Extra damage to an enemy hit directly. It is also charged: every zap reaches it, however far it was thrown.")]
+    [SerializeField] private float directDamage = 10f;
 
     [Header("Zaps")]
     [Tooltip("Small shocks to every enemy still inside the sphere, spread over the discharge after the whoosh.")]
@@ -112,6 +118,9 @@ public class ElectricBomb : MonoBehaviour
     private readonly HashSet<IDamageable> _struck = new();
     private readonly HashSet<Breakable> _smashed = new();
     private readonly HashSet<IDamageable> _whooshed = new();
+    private readonly HashSet<IDamageable> _zapped = new();
+    private IDamageable _charged;
+    private Collider _chargedCollider;
     private int _zapsDone;
     private static readonly Collider[] Near = new Collider[32];
 
@@ -132,6 +141,8 @@ public class ElectricBomb : MonoBehaviour
     }
 
     private void Awake() => _fullSize = transform.localScale;
+
+    public ElectricColors Colors => colors;
 
     // From landing until it's gone: the discharge, then the fade.
     private float Life => duration + Mathf.Max(0.2f, fieldFade);
@@ -160,9 +171,24 @@ public class ElectricBomb : MonoBehaviour
         _velocity += Vector3.down * (gravity * Time.deltaTime);
         Vector3 next = transform.position + _velocity * Time.deltaTime;
         Vector3 step = next - _sweepFrom;
-        if (Physics.SphereCast(_sweepFrom, radius, step.normalized, out RaycastHit hit, step.magnitude, _mask, QueryTriggerInteraction.Ignore))
+        Vector3 dir = step.normalized;
+        bool wall = Physics.SphereCast(_sweepFrom, radius, dir, out RaycastHit hit, step.magnitude, _mask & ~enemies, QueryTriggerInteraction.Ignore);
+        bool foe = Physics.SphereCast(_sweepFrom, enemyRadius, dir, out RaycastHit hitFoe, step.magnitude, _mask & enemies, QueryTriggerInteraction.Ignore);
+        if (foe && (!wall || hitFoe.distance <= hit.distance))
         {
-            Land(hit);
+            // A cast that starts touching something reports no point: use where the ball is.
+            Land(hitFoe.distance > 0f ? hitFoe.point : _sweepFrom, hitFoe.distance > 0f ? hitFoe.normal : -dir, hitFoe.collider);
+            return;
+        }
+        if (wall)
+        {
+            Land(hit.distance > 0f ? hit.point : _sweepFrom, hit.normal, hit.collider);
+            return;
+        }
+        // An enemy that stepped into the ball since last frame: a sphere cast doesn't see what it starts inside.
+        if (Physics.OverlapSphereNonAlloc(next, enemyRadius, Near, _mask & enemies, QueryTriggerInteraction.Ignore) > 0)
+        {
+            Land(next, -dir, Near[0]);
             return;
         }
         transform.position = next;
@@ -175,23 +201,25 @@ public class ElectricBomb : MonoBehaviour
         if (_age > maxFlightTime) Destroy(gameObject);
     }
 
-    private void Land(RaycastHit hit)
+    private void Land(Vector3 point, Vector3 normal, Collider struck)
     {
         _landed = true;
         _age = 0f;
-        Vector3 point = hit.point, normal = hit.normal;
-        var direct = hit.collider.GetComponentInParent<IDamageable>();
+        var direct = struck.GetComponentInParent<IDamageable>();
         if (direct != null && direct is not Breakable)
         {
+            _charged = direct;
+            _chargedCollider = struck;
+            direct.TakeDamage(directDamage, point, _velocity.normalized, 0f);
             // Down to the floor under it; it doesn't stay stuck to the enemy. Its whoosh hits it first.
-            if (Physics.Raycast(hit.point + Vector3.up * 0.1f, Vector3.down, out RaycastHit floor, 6f, surfaces, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(point + Vector3.up * 0.1f, Vector3.down, out RaycastHit floor, 6f, surfaces, QueryTriggerInteraction.Ignore))
             {
                 point = floor.point;
                 normal = floor.normal;
             }
             else
             {
-                point = hit.point - _velocity.normalized * 0.3f;
+                point -= _velocity.normalized * 0.3f;
                 normal = Vector3.up;
             }
         }
@@ -434,14 +462,20 @@ public class ElectricBomb : MonoBehaviour
         if (arcMaterial == null) return;
         Vector3 from = transform.position;
         int n = Inside(GlassRadius());
-        for (int i = 0; i < n; i++)
-        {
-            var target = Near[i].GetComponentInParent<IDamageable>();
-            var alive = target as Object;
-            Vector3 to = Near[i].bounds.center, dir = (to - from).normalized;
-            ElectricArc.Strike(from, to, -dir, 0f, arcMaterial, colors, zapWidth, _sparks, 2,
-                () => { if (alive != null) target.TakeDamage(zapDamage, to, dir, zapForce); });
-        }
+        _zapped.Clear();
+        for (int i = 0; i < n; i++) ZapOne(from, Near[i].GetComponentInParent<IDamageable>(), Near[i].bounds.center);
+        // The enemy it hit directly is charged: zapped wherever it went.
+        if (_charged is Object c && c != null && _chargedCollider != null)
+            ZapOne(from, _charged, _chargedCollider.bounds.center);
+    }
+
+    private void ZapOne(Vector3 from, IDamageable target, Vector3 to)
+    {
+        if (target == null || !_zapped.Add(target)) return;
+        var alive = target as Object;
+        Vector3 dir = (to - from).normalized;
+        ElectricArc.Strike(from, to, -dir, 0f, arcMaterial, colors, zapWidth, _sparks, 2,
+            () => { if (alive != null) target.TakeDamage(zapDamage, to, dir, zapForce); });
     }
 
     // Plasma-ball tendrils: from the knot out to the sphere's edge in the open, or to a surface in the way.

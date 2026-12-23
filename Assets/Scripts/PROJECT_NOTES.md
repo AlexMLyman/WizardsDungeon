@@ -481,6 +481,16 @@ mental model**:
   Still open: enemies avoiding the area, and maybe a slow.
   Then cut down: `arcReach` 2.6 m (from 4), `shellDots` 260. The unused flat lightning (`LightningHit`, `LightningStrike`,
   `LightningTrees`, `Custom/Lightning`, `StaffLightningHit`) and the staff's electric hit (`ElectricHit`, `StaffElectricHit`) were deleted.
+  **Ball in the staff** (Alex: "way better"): nothing in the cage while recharging. A spark (`BombLauncher` crawl settings) snakes up
+  the shaft over the last `crawlTime` (0.3 s), scaled by depth so it stays one size on screen, and the ball pops in (`readyPop` 1.6x
+  over 0.15 s, crackling 3x faster) as it arrives. The `Cage` look is 16 px and hollow, so nothing bright shows through the cross
+  staff's checkered cage; Charge scale 0.27.
+  A second, sparser `CageFront` copy (made in `BombLauncher.MakeFront`, sorted in front of the staff) puts a couple of crackles over
+  the bars, so the ball looks inside the cage rather than behind it.
+  **Hitting enemies:** walls and floors are met with `radius` 0.15 m (doorways), enemies with `enemyRadius` 0.45 m, about the size it
+  looks, plus an overlap check for an enemy that steps into it (a sphere cast misses what it starts inside); it used to fly past
+  enemies it visibly touched. **A direct hit** does `directDamage` 10 and charges the enemy: every zap reaches it wherever the whoosh
+  threw it, so 10 + 25 + 5 x 1.5 = 42.5 kills a gray zombie (40) by the end of the blast (tested three times).
 
 ## Going unlit: lights and muzzle flash removed
 
