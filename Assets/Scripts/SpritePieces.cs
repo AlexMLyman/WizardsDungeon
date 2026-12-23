@@ -85,8 +85,10 @@ public class SpritePieces : MonoBehaviour
             p.velocity.z *= slowed;
             Vector3 step = p.velocity * Time.deltaTime;
             Vector3 flat = new Vector3(step.x, 0f, step.z);
-            if (flat.magnitude > p.travel) flat = flat.normalized * p.travel;
-            p.travel -= flat.magnitude;
+            // Rounding can leave travel a hair below zero; a negative travel would send the piece backwards, twice
+            // as far each frame, until it was off at infinity (the "Invalid worldAABB" errors).
+            if (flat.magnitude > p.travel) flat = flat.normalized * Mathf.Max(0f, p.travel);
+            p.travel = Mathf.Max(0f, p.travel - flat.magnitude);
             p.position += new Vector3(flat.x, step.y, flat.z);
             p.roll += p.spin * Time.deltaTime;
             if (p.position.y > p.floor) continue;

@@ -122,6 +122,7 @@ public class GlowSource : MonoBehaviour
         color = lightColor;
         radius = reach;
         strength = lightStrength;
+        ApplyHalo();
     }
 
     private void Update()

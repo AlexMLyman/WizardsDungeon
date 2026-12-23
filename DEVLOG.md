@@ -2,6 +2,26 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-22: Lightning, and why flat hits don't work
+
+The plan was runes for the book. That turned into a bigger question about how every weapon should look, so the runes can wait.
+
+Looking at what already works, nearly every effect in the game is two or three related colors, with particles blending between two of them: the splats, the hurt and freeze edges, the push ring, the mage's fireball, even the Phantom's skull (white, lavender, indigo). The player's shots are the odd ones out, one flat color with a glow. Each weapon will get its own little color set.
+
+Then I tried making the staff shoot electricity. The first version was slow-motion lightning drawn as a flat picture, branching out from the hit. It looked nice in a mockup and bad in the game, because a flat picture sinks halfway into the floor whenever you shoot near it. That's when it clicked: what sells a hit is the bits that fly out and really bounce around the room. That's now a rule. Hits are made of things in the world, not drawings.
+
+The second version was jagged 3D arcs that jump to the floor and walls, plus bouncing sparks. The arcs looked great, the best new effect in a while, but they were wasted on a quick shot. They need time to crackle. So the staff went back to its red hit, and the arcs got their own weapon: a staff that lobs a ball of electricity like a grenade launcher. It splats on whatever it hits and keeps lashing arcs at nearby enemies. It's held in both hands and pointed straight ahead, which I faked by turning the flat sprite in 3D instead of redrawing it.
+
+Then a long afternoon of tuning the bomb, mostly me saying "bigger". The ball, the glow and the blast all grew, and the cooldown more than doubled because it was hitting way too hard. I asked for hold-to-charge, Claude built it, and I didn't like it, so it came out the same hour.
+
+The real problem was that the blast didn't look like it could do what it did. An enemy at the very edge would go flying, but the floor just had a little scorch. So now the whole area crackles in the same dithered style as the push spell, and you can see exactly how far it reaches. First it read as a weird tree with a circle around it. What fixed it was the toy plasma ball from a science museum gift shop: a faint shell of dots and a tint, so it looks like a glass ball sitting on the floor, whooshing out when it lands. The arcs are now made of chunky world pixels too, so they match everything else.
+
+Then I cut it back down. The blast lasts half a second, you can fire again just as it fades, and the damage is dead simple: one hard hit as the whoosh reaches you (enough for any goblin) and a few small zaps after. Barrels and pots inside it explode. It's still meant to get smaller, because the potion grenades later should be the big boom.
+
+Funny bug: smashed barrel pieces could get a rounding error that sent them backwards, twice as far every frame, until they were trillions of meters away and Unity filled the console with complaints.
+
+The test arena doesn't get harder any more. It just sends one to three of each enemy in turn, because now I'm testing how the weapons feel, not how the fights escalate.
+
 ## 2026-12-16: A dungeon, some zombies and a lot of goo
 
 You are the king's wizard, and you've been unjustly thrown in the dungeon. Escape and save the king.

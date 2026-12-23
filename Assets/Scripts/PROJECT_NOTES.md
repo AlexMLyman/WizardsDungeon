@@ -428,7 +428,7 @@ exactly how bug #3 happened.
 
 ## Weapons roster
 
-Three weapons exist now, each a GameObject wired up entirely in the Inspector (script +
+Four weapons exist now, each a GameObject wired up entirely in the Inspector (script +
 visual + effects components assigned by hand, not spawned/configured from code) - **which
 visual maps to which script has moved at least once already, so don't assume from an older
 mental model**:
@@ -440,6 +440,47 @@ mental model**:
   as the shotgun's visual. If old context (this file included) says "the shotgun is a tome,"
   that's stale.
 - **Amulet** → `Shotgun.cs`. New object, added specifically to carry the shotgun.
+- **StormStaff** → `BombLauncher.cs` (2026-12-22), fourth in the switch order, in Starter, Arena and Generated (not LevelLook, which
+  Unity reserialized wholesale when saved, so it was restored). It lobs an `ElectricBomb` (gravity, sphere-cast flight starting from the
+  camera so it can't start inside a wall). On first contact it splats: a direct hit damages and the bomb drops to the floor below.
+  It leaves an `ElectricScorch` (a runtime dithered mark lying on the surface) and sends out pulses of pooled `ElectricArc`s for
+  `discharge` seconds, the first one biggest. Each pulse arcs to enemies first (in reach, not behind a wall; each landing arc does
+  `arcDamage`), then fans across the surface and out into the room. All sparks go to one shared `ElectricSparks`. The held sprite
+  is the cross staff (`items_64`), turned in 3D so its butt→cage axis runs from low right to the middle of the screen with its face
+  to the camera; `MuzzlePoint` is at the cage and the `Charge` child (an `ElectricBolt`) is the ball hidden after each shot until
+  `chargeBackAt` of the cooldown. Its recoil is a straight thrust plus a small upward tilt, no sideways flick.
+  Hold-to-charge with fire-on-release was tried the same day and dropped (Alex didn't like it). What stayed: the `Charge` ball
+  re-forms from nothing over the cooldown (`fireRate` 1.8 s), and the bomb leaves the staff at the ball's world size and swells to
+  its own over `growTime`, so a small ball never turns into a big orb at once. `ElectricBolt.Rate` (crackle speed) is unused now.
+  **The field:** while a bomb discharges, `ElectricField.hlsl` (included by `EnvironmentTile` and `Lava`, after `PushRing.hlsl`,
+  whose `PushNoise` it uses) draws dithered cracks and haze on every floor and wall within `arcReach`, plus a shockwave band
+  racing out over `shockTime` as it lands. The bomb sets the globals `_ShockAt` and `_ShockShape` each frame; only one field
+  shows at a time (the newest bomb owns it), and it clears in `OnDestroy`. Walls facing away from the splat are skipped.
+  `ElectricBolt.look`: `Ball` (the bomb: bright core, 6 tendrils) or `Cage` (the staff's head: tiny core, 7 thin crackles, drawn
+  behind the staff sprite at sortingOrder 499 so the cage bars cross over it). Frames are 24 px, still 1 unit wide at scale 1.
+  After splatting, the bomb flashes (`landPop` 4) and settles to a small knot (`restScale` 0.45): the field and arcs are the show.
+  **Sphere, not disk** (same day, after Alex's column screenshot): the field is centred on the knot (`lift` 0.35 m off the surface)
+  and paints every surface inside the sphere, skipping only those with the middle more than 1 m behind them (the far side of a
+  wall), so it wraps around columns. Cracks spread in each surface's own plane, and a rim marks where the sphere cuts a surface.
+  Plasma-ball tendrils (`tendrilEvery`, `tendrilsEach`, no damage) crackle from the knot to the sphere's edge or the surface in the
+  way. The flat `ElectricScorch` sprite was deleted: it hung off the edges of columns into the air.
+  **Arcs are world pixels** (`ArcPixels`): each arc walks its path in half-dot steps, keeps each 3D grid cell (`DITHER_DOT`) once,
+  and draws a camera-facing square per cell (core) plus a bigger darker one behind every other cell (glow), all in one mesh rebuilt
+  each frame. Vertex colors are converted to linear by hand. Dots within 1 m of the camera are left out.
+  **Glass, on trial** (Alex: it read as "a weird tree with a circle around it"): a shell of `shellDots` dots spread evenly
+  (Fibonacci) over the sphere, turning slowly about a random axis and flickering, left out below the surface it splatted on; they
+  bunch up at the outline in perspective. Surfaces seen through the sphere are tinted towards the dark color by how much of the line
+  of sight runs through it (ray-sphere chord, in `ElectricField.hlsl`, global `_ShockGlass`). The sphere grows with the shockwave.
+  `floorCracks` turns the branching cracks off to compare. Alex is open to dropping the glass if it's better in the head than in play.
+  **Whoosh and timing** (same day): the sphere, its floor rim and haze all grow out together on the push spell's curve over `shockTime`
+  (0.3 s), the shell all lit and bright while it grows. Discharge `duration` 0.5 s. The staff fires again `readyEarly` (0.15 s) before
+  the last bomb is gone (`CanFire`/`CooldownProgress` read the live bomb; scene Fire Rate 0.25 is just a minimum gap).
+  **Damage, simplified** (Alex: 54 was too much): the arcs are only for show. The whoosh hits each enemy it reaches once with the
+  launcher's Weapon Damage (25, kills every goblin) and Impact Force, outward; then `zaps` (5) small shocks of `zapDamage` (1.5) hit
+  whatever is still inside, each drawn as a thin arc. No extra direct-hit damage. Breakables inside explode as the whoosh reaches them.
+  Still open: enemies avoiding the area, and maybe a slow.
+  Then cut down: `arcReach` 2.6 m (from 4), `shellDots` 260. The unused flat lightning (`LightningHit`, `LightningStrike`,
+  `LightningTrees`, `Custom/Lightning`, `StaffLightningHit`) and the staff's electric hit (`ElectricHit`, `StaffElectricHit`) were deleted.
 
 ## Going unlit: lights and muzzle flash removed
 
@@ -875,6 +916,8 @@ speed is worked out from `Gravity`, but a jump lasts 0.73 s instead of 0.60 s, s
   (`roundPart`) rolls and stays facing the player.
 - **`Assets/Scenes/Arena.unity`** is for trying out fights: one hand-placed room (pillars, a ledge with a ramp, a lava pool) with `ArenaWaves` on
   `Level`, which sends in waves and repeats the last with one more enemy each time. `startAt` skips ahead. It has no `LevelGenerator`.
+  Since 2026-12-22 it runs in `steady` mode for trying out weapons: every wave is `steadyFewest`-`steadyMost` (1-3) enemies taken in
+  turn from a shuffled `roster` (all five enemies), so each kind comes round and it never escalates. Untick `steady` to get the old waves.
 - **`EnemyLook`** swaps the sprite between poses (`zombie_poses.png`: standing, arms up, and optionally a lunge) by reading the brain, and recolors the sheets: each
   `swap` is a set of colors as drawn, and the options they can become. `BodyParts` asks it for the parts sheet in the same colors. The poses sheet
   has 4 spare rows on top for the raised arms.
@@ -1396,7 +1439,7 @@ asymmetric multiplier.
 
 ## Working style notes
 
-- No git repo currently exists, so avoid hand-editing scene/prefab YAML directly when it's
+- (The project has been in git since; this caution still holds.) Avoid hand-editing scene/prefab YAML directly when it's
   something the Editor can do safely (camera stacks, layer assignment, renaming scripts) —
   recommend Inspector steps instead and let the user perform them, rather than risking an
   unrecoverable scene corruption.

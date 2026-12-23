@@ -5,6 +5,8 @@ using UnityEngine;
 /// <summary>
 /// Sends enemies into one room in waves, for trying out fights. After the last wave it keeps repeating that one
 /// with one more enemy each time. Goes on the Level object, beside LevelNav.
+/// Steady mode is for trying out weapons instead: every wave is 1 to 3 enemies taken in turn from a shuffled
+/// pool of the roster, so each kind comes round and it never gets harder.
 /// </summary>
 [RequireComponent(typeof(LevelNav))]
 public class ArenaWaves : MonoBehaviour
@@ -23,6 +25,12 @@ public class ArenaWaves : MonoBehaviour
     }
 
     [SerializeField] private Room room;
+    [Tooltip("For trying out weapons: small waves from the roster below that never escalate. Overrides the waves and Just This.")]
+    [SerializeField] private bool steady = true;
+    [Tooltip("Steady mode takes its enemies from these, each kind in turn in a shuffled order.")]
+    [SerializeField] private List<GameObject> roster = new List<GameObject>();
+    [SerializeField, Min(1)] private int steadyFewest = 1;
+    [SerializeField, Min(1)] private int steadyMost = 3;
     [SerializeField] private List<Wave> waves = new List<Wave>();
     [Tooltip("For trying out one enemy: put it here and every wave is only that, in growing packs (1, 3, 5, 7...). Empty uses the waves above.")]
     [SerializeField] private GameObject justThis;
@@ -42,6 +50,7 @@ public class ArenaWaves : MonoBehaviour
     [SerializeField] private List<GameObject> rewards = new List<GameObject>();
 
     private readonly List<Enemy> _alive = new List<Enemy>();
+    private readonly List<GameObject> _pool = new List<GameObject>();
     private GameObject[] _left;
     private Transform _player;
     private int _wave;
@@ -56,6 +65,19 @@ public class ArenaWaves : MonoBehaviour
             _text = $"Wave {_wave}";
             yield return new WaitForSeconds(pauseBetween);
 
+            if (steady && roster.Count > 0)
+            {
+                int count = Random.Range(steadyFewest, Mathf.Max(steadyFewest, steadyMost) + 1);
+                for (int i = 0; i < count; i++)
+                {
+                    Spawn(NextFromRoster());
+                    yield return new WaitForSeconds(spawnGap);
+                }
+                yield return WaitForClear();
+                Reward();
+                continue;
+            }
+
             Wave wave = justThis != null ? new Wave { groups = { new Group { enemy = justThis, count = _wave * 2 - 1 } } } : waves[Mathf.Min(_wave, waves.Count) - 1];
             for (int g = 0; g < wave.groups.Count; g++)
             {
@@ -67,19 +89,47 @@ public class ArenaWaves : MonoBehaviour
                 }
             }
 
-            while (_alive.Count > 0)
+            yield return WaitForClear();
+            Reward();
+        }
+    }
+
+    private IEnumerator WaitForClear()
+    {
+        while (_alive.Count > 0)
+        {
+            _alive.RemoveAll(e => e == null || e.IsDead);
+            _text = $"Wave {_wave}: {_alive.Count} left";
+            yield return null;
+        }
+    }
+
+    // Each kind once, in a shuffled order, then again in a new order.
+    private GameObject NextFromRoster()
+    {
+        if (_pool.Count == 0)
+        {
+            foreach (var e in roster) if (e != null) _pool.Add(e);
+            for (int i = _pool.Count - 1; i > 0; i--)
             {
-                _alive.RemoveAll(e => e == null || e.IsDead);
-                _text = $"Wave {_wave}: {_alive.Count} left";
-                yield return null;
+                int j = Random.Range(0, i + 1);
+                (_pool[i], _pool[j]) = (_pool[j], _pool[i]);
             }
-            for (int i = 0; i < rewards.Count; i++)
-            {
-                if (_left[i] != null || !LevelNav.Current.TryFindSpot(room, _player.position, 13f, out Vector3 spot)) continue;
-                Vector3 at = LootToss.FreeSpot(spot) + Vector3.up * rewards[i].transform.position.y;
-                _left[i] = Instantiate(rewards[i], at, Quaternion.identity, transform);
-                if (spawnEffect != null) Instantiate(spawnEffect, at, Quaternion.identity);
-            }
+            if (_pool.Count == 0) return null;
+        }
+        var next = _pool[_pool.Count - 1];
+        _pool.RemoveAt(_pool.Count - 1);
+        return next;
+    }
+
+    private void Reward()
+    {
+        for (int i = 0; i < rewards.Count; i++)
+        {
+            if (_left[i] != null || !LevelNav.Current.TryFindSpot(room, _player.position, 13f, out Vector3 spot)) continue;
+            Vector3 at = LootToss.FreeSpot(spot) + Vector3.up * rewards[i].transform.position.y;
+            _left[i] = Instantiate(rewards[i], at, Quaternion.identity, transform);
+            if (spawnEffect != null) Instantiate(spawnEffect, at, Quaternion.identity);
         }
     }
 

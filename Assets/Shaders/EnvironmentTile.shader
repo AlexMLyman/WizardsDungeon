@@ -20,6 +20,7 @@ Shader "Custom/EnvironmentTile"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Dither.hlsl"
         #include "PushRing.hlsl"
+        #include "ElectricField.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -117,6 +118,7 @@ Shader "Custom/EnvironmentTile"
                 }
                 color *= mask;
                 if (_PushRing.w > 0) color = PushRing(color, input.positionWS, n);
+                if (_ShockAt.w > 0) color = ElectricField(color, input.positionWS, n);
                 return half4(color, 1);
             }
             ENDHLSL

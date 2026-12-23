@@ -28,6 +28,7 @@ Shader "Custom/Lava"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         #include "Dither.hlsl"
         #include "PushRing.hlsl"
+        #include "ElectricField.hlsl"
 
         TEXTURE2D(_Noise);
         SAMPLER(sampler_Noise);
@@ -107,6 +108,7 @@ Shader "Custom/Lava"
                 float3 n = normalize(cross(ddx(input.positionWS), ddy(input.positionWS)));
                 n = dot(n, _WorldSpaceCameraPos - input.positionWS) < 0 ? -n : n;
                 if (_PushRing.w > 0) lava.rgb = PushRing(lava.rgb, input.positionWS, n);
+                if (_ShockAt.w > 0) lava.rgb = ElectricField(lava.rgb, input.positionWS, n);
                 return lava;
             }
             ENDHLSL

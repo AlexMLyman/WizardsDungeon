@@ -33,7 +33,11 @@ If this disagrees with `DESIGN.md` or with Alex, they win. Update **Where things
 
 **Finished and approved:** zombie, Phantom, and the knife, club and mage goblins.
 
-**Now: the weapon overhaul.** The plan is in `DESIGN.md` under Combat. Only the shot visuals have been started:
+**Now: the weapon overhaul.** The plan is in `DESIGN.md` under Combat.
+
+**Electric bomb launcher (2026-12-22):** "StormStaff", `BombLauncher` + `ElectricBomb`, weapon 4; details in PROJECT_NOTES "Weapons roster". Alex: the playtest "feels okay now". Blast cut to 2.6 m; it should end up smaller than the potion grenades. Next on it: the ball in the staff's cage should not show while recharging, then read clearly as ready, and not show through the cross staff's checkered cage as a white circle. The Arena's `steady` waves (1-3 of a shuffled roster of all five enemies, no escalation) are for testing weapon feel. The flat-lightning files and `StaffElectricHit`/`ElectricHit` were deleted. Electric colors: violet, not formally chosen.
+
+Shot visuals so far:
 
 - Staff: a round spark. Its hit is a quick pop, then flame specks that scatter and bounce (`StaffHit`).
 - Amulet and book: their original specks, for comparison.
@@ -66,22 +70,21 @@ If this disagrees with `DESIGN.md` or with Alex, they win. Update **Where things
 - `Starter` and `LevelLook` each have one Phantom that isn't linked to its prefab.
 - A WebGL build hasn't been tested since the goblins were added.
 
-## Testing without touching the real project
+## Automatic tests in batch mode
 
-Never run Unity in batch mode on the real project. Use a copy outside the repo:
+Running Unity in batch mode on the real project is allowed (Alex, 2026-12-22). Unity refuses if the Editor already has the project open, so it only works when Alex isn't in it.
 
 ```
-sh ClaudeNotes/tools/make_test_copy.sh <copy folder>
-UNITY=<path to Unity 6000.5.2f1> sh ClaudeNotes/tools/run_test.sh <copy folder>
+UNITY=<path to Unity 6000.5.2f1> sh ClaudeNotes/tools/run_test.sh <project folder>
 ```
 
-It opens the Arena, plays 5 seconds, prints lines starting with `CI` and saves a picture in `<copy folder>/shots`. Put the real test in `Assets/Editor/TestRun.cs` in the copy. Checked on Windows with Git Bash.
+It opens the Arena, plays 5 seconds, prints lines starting with `CI` and saves a picture in `<project folder>/shots`. Put the test in `Assets/Editor/TestRun.cs` (from `tools/TestRun.cs.txt`). Checked on Windows with Git Bash. On this PC (the Windows desktop) Unity is at `C:/Program Files/Unity/Hub/Editor/6000.5.2f1/Editor/Unity.exe`.
 
-- Make changes in the copy, test, look at the pictures, then copy the files and their `.meta` files to the real project.
-- Before copying, check that Alex hasn't changed those files in the meantime.
+- In the real project, take `TestRun.cs`, `shots/` and anything the test made back out afterwards, and don't let a test save changes to prefabs or scenes Alex didn't ask for.
+- For a test that has to change prefabs or scenes to try something out, a throwaway copy is still handy: `sh ClaudeNotes/tools/make_test_copy.sh <copy folder>` (outside the repo). Copying `Library` takes a while (several GB).
 - Don't edit a scene on disk while it's open in the Editor. Give Alex the steps instead.
 - `WaitForEndOfFrame` never fires in batch mode, so the run hangs. To measure sprite poses, use `CinemachineCore.CameraUpdatedEvent`.
-- If a run hangs, stop only the Unity process using the test copy, then delete `Temp/UnityLockfile` in the copy.
+- If a run hangs, stop only the Unity process the test started, then delete `Temp/UnityLockfile` in that project.
 
 ## What's in this folder
 
@@ -94,3 +97,11 @@ It opens the Arena, plays 5 seconds, prints lines starting with `CI` and saves a
   - `one_family.png`: the simpler direction Alex reacted to.
   - `new_shots.png`: the spark was tried; letters became runes.
   - `hud_looks.png`: not answered yet.
+  - `runes.png` (from `runes.py`, which takes the Junicode .ttf path): the 24 Elder Futhark as 16x16 tiles with Kenney-letter strokes, shown to Alex 2026-12-18. Alex wants all 24, centered on their pixel center of mass.
+  - `runes_looks.png` (from `runes_looks.py`): six ways to make the rune shots more substantial. None appealed to Alex, which led to the palette question below.
+  - `staff_bolt.png` (from `staff_bolt.py`): the staff as an electricity bolt (crackling frames, hit burst, fork to a neighbor, bouncing sparks) in red, violet and blue-white. Alex (2026-12-22): no fork; wants pulses spreading out in a fractal pattern like slow-motion lightning, and wants it done in a performant way.
+  - `bomb_weapon_choices.png` (from `bomb_weapon_choices.py`): 32 Rogues items the electric bomb launcher could be (staves, crossbows, spear, trident, pendants, potions, scrolls). Shown 2026-12-22. Alex: any item can be any weapon, staves can repeat (color and effects tell them apart). The bomb launcher got the cross staff, held two-handed and pointed forward.
+  - `staff_lightning.png` (from `staff_lightning.py`, which imports `staff_bolt.py`): the staff hit as slow-motion lightning. Stepped leaders pulse out and branch, one reaches the floor, the channel flashes, then it dithers away, in violet and blue-white. Planned as one billboard quad with a baked distance-along-branch texture and a time-threshold shader (like the push ring). Shown 2026-12-22. Built for playtesting the same day: `LightningHit` (on the new `StaffLightningHit` prefab, now the `Tracer`'s Hit Effect in place of `StaffHit`) starts a pooled `LightningStrike`; trees are baked once by `LightningTrees`; drawn by `Custom/Lightning`. No floor sparks yet, and the shot itself is still the red tracer. To go back, set the Tracer's Hit Effect to `StaffHit`.
+  - Alex (2026-12-22): "too flat". A drawn hit sinks into the floor or ceiling; the 3D bounce is what matters (now a rule in DESIGN.md). Replaced the same day by **arcs and sparks**: the `Tracer` has an `ElectricBolt` (crackling frames drawn in code, drops sparks, glow recolored) and its Hit Effect is `StaffElectricHit` (`ElectricHit`: sparks thrown back at the shooter, plus up to 3 pooled `ElectricArc`s to the floor or nearby walls, each throwing sparks where it lands). All sparks go into one shared copy of `ElectricSparks.prefab` (world collision, a zap sub-emitter on bounces). Colors from `ElectricPalette` (violet by default; not chosen yet). The flat lightning files were deleted later that day. `StaffHit` is unused by the staff but kept.
+  - Later the same day Alex loved the arcs but not on a quick shot, and the in-flight sparks were too much. The `Tracer` was restored from git (red `StaffHit` again, no `ElectricBolt`). `ElectricSparks.prefab`, `Electric.mat` and the `Electric*` scripts went into the electric bomb weapon (`StaffElectricHit` was deleted later) (see DESIGN.md).
+  - `palettes.png` (from `palettes.py`): effect colors in the game now, and proposed 3-color sets for each weapon and potion. Shown 2026-12-18. Alex's framing: nearly every effect is 2-3 related colors with particles blending between two of them; weapons should get a ~3-color set for their shot and special, worked out together with the HUD. There will be more things than colors, and weapon sprites may be recolored to match their shots.
