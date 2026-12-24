@@ -143,5 +143,6 @@ public class ArenaWaves : MonoBehaviour
         _alive.Add(go.GetComponent<Enemy>());
     }
 
-    private void OnGUI() => GUI.Label(new Rect(10f, Screen.height - 26f, 300f, 24f), _text);
+    // Top right, out of the HUD's way.
+    private void OnGUI() => GUI.Label(new Rect(Screen.width - 210f, 8f, 200f, 24f), _text, new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperRight });
 }

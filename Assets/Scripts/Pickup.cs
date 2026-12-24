@@ -28,6 +28,8 @@ public class Pickup : MonoBehaviour
     [SerializeField] private bool curesPoison = false;
     [Tooltip("Seconds after picking it up in which the player can't be poisoned.")]
     [SerializeField] private float poisonImmunity = 0f;
+    [Tooltip("Shown at the top of the screen when it's picked up (PixelHUD), or empty for nothing. For things that matter, like gear and keys.")]
+    [SerializeField] private string hudMessage = "";
 
     // This object's own Collider doubles as the magnet-detection range - size it slightly
     // larger than the sprite. On entry the pickup flies to the player's camera instead of
@@ -181,6 +183,7 @@ public class Pickup : MonoBehaviour
             grantedAnything = true;
         }
 
+        if (grantedAnything && !string.IsNullOrEmpty(hudMessage)) PixelHUD.Message(hudMessage);
         return grantedAnything;
     }
 

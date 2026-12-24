@@ -226,6 +226,8 @@ public class FirstPersonController : MonoBehaviour
     [Header("Weapon Handling")]
     [SerializeField] private List<Weapon> weapons;
     private int _currentWeaponIndex = 0;
+    public IReadOnlyList<Weapon> Weapons => weapons;
+    public int CurrentWeaponIndex => _currentWeaponIndex;
     private Weapon _currentWeapon;
     private bool _switchWeaponLeftInput;
     private bool _switchWeaponRightInput;

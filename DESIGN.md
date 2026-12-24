@@ -165,6 +165,16 @@ Alex's ideas, 2026-12-15. Not built unless it says so. The juice for what exists
 - **Narrow escapes (later, with combat tuning):** near death, a hit shouldn't simply kill. Going from 5 health to 3, then 3 to 1, gives the player close calls.
 - **Push spell (the `Kick` input in the code):** built 2026-12-15, waiting for playtesting. A blue ring of magic races out 9 m across floors and lava, up ramps and over ledges, with puffs along it, and throws everyone about 10 m. 1 damage, no mana, 4 seconds between uses.
 - **Bars instead of numbers on the HUD, after the juice:** the numbers are hard to read. In the same redesign, match the crosshair to the color of the bricks.
+- **HUD (Alex, 2026-12-23, not settled):** Alex likes the corners layout more, but icons mustn't get lost against the walls. Icons were too small in the first mockup, the potions especially. Bars should be pixelier and continuous, not notched. The coin count, with a coin icon, is the only number left on screen. A short line of text at the top middle for pickups is OK (Alex isn't sure it's the best way). All HUD text in **Alagard**. Contrast is the hard part. No beaten-up face, but the wizard could appear in the pause menu as a reminder of who you are. Round 2 mockup: `ClaudeNotes/mockups/hud_looks2.png` (`hud2.py`), corners on black plates vs. floating with black outlines.
+  - **Built 2026-12-23 as `PixelHUD`, Arena only:**
+    - Pixel art on one grid, about 270 rows tall. Each HUD pixel is a whole number of screen pixels (4 at 1080p); only tiny windows scale by a fraction.
+    - Bottom left: a heart, with a thin armor bar on top of the health bar and no label.
+    - Bottom right: the mana bar, glinting when the special is ready, with the potions right-justified above it and the empty slots as dim bottles.
+    - Top left: coins and keys. Top middle: an Alagard pickup message, set per pickup in Pickup's HUD Message.
+    - White text, not cream.
+    - Soft dark halos that hug each icon and letter. Each is worked out once and only redone when its contents change.
+  - **Still open:** the weapon slots cover the bottom middle, which Alex wants clear, but the information should stay.
+  - **Arena tuning (Alex, 2026-12-23):** 5 potions in all, any mix.
 - **Locked-room gate:** a red magic barrier that breaks up when the room is clear. Alex likes it as tuned (2026-12-15). The skull idea is dropped. The plain red bars are still there behind the `Magic` checkbox; not planned, but keep them (2026-12-16).
 
 **Pickups**

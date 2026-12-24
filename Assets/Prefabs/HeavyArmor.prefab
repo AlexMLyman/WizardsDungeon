@@ -56,6 +56,7 @@ MonoBehaviour:
   potion: 
   curesPoison: 0
   poisonImmunity: 0
+  hudMessage: A quilted coat
   magnetDuration: 0.1
   magnetCurve:
     serializedVersion: 2

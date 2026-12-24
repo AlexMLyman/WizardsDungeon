@@ -54,6 +54,10 @@ MonoBehaviour:
   manaAmount: 0
   scoreAmount: 0
   isKey: 1
+  potion: 
+  curesPoison: 0
+  poisonImmunity: 0
+  hudMessage: A key
   magnetDuration: 0.08
   magnetCurve:
     serializedVersion: 2

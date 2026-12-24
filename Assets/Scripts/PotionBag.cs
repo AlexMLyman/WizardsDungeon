@@ -16,11 +16,11 @@ public class PotionBag : MonoBehaviour
         public string name = "Fire";
         public Sprite icon;
         public ThrownPotion prefab;
-        [Tooltip("How many of this kind can be carried.")]
-        public int carry = 3;
     }
 
     [SerializeField] private List<Kind> kinds = new();
+    [Tooltip("How many potions can be carried in all, any mix of kinds.")]
+    [SerializeField, Min(1)] private int maxCarried = 5;
     [Tooltip("Potions to start with, by name, for testing.")]
     [SerializeField] private List<string> startWith = new();
     [Tooltip("For testing: always throws Infinite Kind, never using one up.")]
@@ -46,7 +46,12 @@ public class PotionBag : MonoBehaviour
     /// <summary>The potion that will be thrown next, or null.</summary>
     public Kind Next => infinite ? Find(infiniteKind) ?? (kinds.Count > 0 ? kinds[0] : null) : _queue.Count > 0 ? _queue.Peek() : null;
     public int Count => _queue.Count;
+    /// <summary>The potions carried, next first.</summary>
+    public IEnumerable<Kind> Queued => _queue;
     public bool Infinite => infinite;
+    public int MaxCarried => maxCarried;
+    /// <summary>The first kind's bottle, for drawing an empty slot.</summary>
+    public Sprite SlotIcon => kinds.Count > 0 ? kinds[0].icon : null;
 
     public int CountOf(Kind kind)
     {
@@ -59,8 +64,7 @@ public class PotionBag : MonoBehaviour
 
     public bool HasRoom(string name)
     {
-        var kind = Find(name);
-        return kind != null && CountOf(kind) < kind.carry;
+        return Find(name) != null && _queue.Count < maxCarried;
     }
 
     public bool Add(string name)

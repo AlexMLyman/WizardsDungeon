@@ -85,6 +85,16 @@ public class PlayerStats : MonoBehaviour, IDamageable
 
     public bool IsPoisoned => _poison != null;
 
+    // For the HUD.
+    public float Health => _currentHealth;
+    public float MaxHealth => maxHealth;
+    public float Armor => _currentArmor;
+    public float MaxArmor => maxArmor;
+    public float Mana => _currentMana;
+    public float MaxMana => maxMana;
+    public int Score => _score;
+    public int Keys => _keys;
+
     /// <summary>
     /// Hurts right away, then again every second. Poisoning the player again while it lasts starts the time over
     /// but doesn't add to it. It leaves at least 1 health: poison alone never kills.
