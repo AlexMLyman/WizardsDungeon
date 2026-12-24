@@ -17,6 +17,8 @@ public class PushWave : MonoBehaviour
 
     [Header("Push")]
     [SerializeField] private float damage = 1f;
+    [Tooltip("Damage to an enemy frozen solid: the push smashes the ice (Alex, 2026-12-24). Enough to finish most enemies.")]
+    [SerializeField] private float frozenDamage = 40f;
     [Tooltip("How fast enemies are thrown outwards (m/s). 20 is about 10 meters.")]
     [SerializeField] private float throwSpeed = 20f;
     [Tooltip("How fast they are thrown upwards (m/s).")]
@@ -133,7 +135,7 @@ public class PushWave : MonoBehaviour
             var enemy = _found[i].GetComponentInParent<Enemy>();
             if (enemy == null || _thrown.Contains(enemy) || !Reaches(enemy.transform.position)) continue; // its collider can be inside the wall behind it
             _thrown.Add(enemy);
-            enemy.Throw(Away(enemy.transform.position) * throwSpeed + Vector3.up * throwLift, damage);
+            enemy.Throw(Away(enemy.transform.position) * throwSpeed + Vector3.up * throwLift, enemy.IsFrozen ? frozenDamage : damage);
         }
         for (int i = _breakables.Count - 1; i >= 0; i--)
         {

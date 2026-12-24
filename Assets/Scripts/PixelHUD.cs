@@ -10,8 +10,8 @@ using UnityEngine.UI;
 /// bright bricks and the dark floor alike.
 /// Bottom left: a heart and the health bar, with armor as a thin bar on top of it (no label, like Half-Life). A hit
 /// leaves a pale chunk that drains away. Bottom right: the mana bar, glinting when it's full and the special is
-/// ready, and over it the potions carried, lined up from the right edge, the next to be thrown rightmost and
-/// underlined. Bottom middle: the weapons, the one in hand framed in its color. Top left: coins (the only number)
+/// ready, and over it the potions carried, a stack against the right edge: the first picked up rightmost, the
+/// next to be thrown (the last picked up) leftmost, the empty slots as faint bottles to their left. Top left: coins (the only number)
 /// and keys. Top middle: a short message when something that matters is picked up (Pickup's HUD Message).
 /// Text is TextMeshPro in Alagard, white with a black outline.
 /// First version, in the Arena only (2026-12-23); the old HUD objects listed in Hide are switched off there.
@@ -27,16 +27,15 @@ public class PixelHUD : MonoBehaviour
     [SerializeField, Range(0f, 1f)] private float backdrop = 0.55f;
     [Tooltip("How many HUD pixels out from the shapes the halo takes to fade away.")]
     [SerializeField, Min(1)] private int backdropFade = 7;
-    [Tooltip("The weapons' icons and colors, in the same order as the player's weapons.")]
-    [SerializeField] private Sprite[] weaponIcons;
-    [SerializeField] private Color[] weaponColors;
+    [Tooltip("How big the potions' bottles are drawn: 1 is the sprite's own size. Between whole numbers some of its pixels come out a HUD pixel wider than others.")]
+    [SerializeField, Min(1f)] private float potionScale = 1.5f;
     [SerializeField] private Sprite coinIcon;
     [SerializeField] private Sprite keyIcon;
     [Tooltip("The old HUD's pieces, switched off while this one is on.")]
     [SerializeField] private GameObject[] hide;
 
     private static readonly Color32 Black = new(8, 8, 10, 255), Clear = new(0, 0, 0, 0);
-    private static readonly Color32 Pale = new(255, 236, 220, 255), Gold = new(255, 210, 90, 255);
+    private static readonly Color32 Pale = new(255, 236, 220, 255);
     private struct Ramp { public Color32 light, mid, dark, trough; }
     private static readonly Ramp RedRamp = new() { light = new(255, 120, 110, 255), mid = new(204, 36, 44, 255), dark = new(120, 16, 28, 255), trough = new(92, 26, 34, 255) };
     private static readonly Ramp BlueRamp = new() { light = new(150, 190, 255, 255), mid = new(56, 110, 226, 255), dark = new(28, 56, 150, 255), trough = new(30, 44, 104, 255) };
@@ -45,7 +44,6 @@ public class PixelHUD : MonoBehaviour
     private static PixelHUD _instance;
     private PlayerStats _stats;
     private PotionBag _bag;
-    private FirstPersonController _player;
 
     private float _scale;
     private int _w, _h;
@@ -95,7 +93,7 @@ public class PixelHUD : MonoBehaviour
     }
 
     // Tuning Backdrop or Backdrop Fade in the Inspector redoes the kept halos.
-    private void OnValidate() => _potionHalo.valid = _coinHalo.valid = _messageHalo.valid = false;
+    private void OnValidate() { _potionHalo.valid = _coinHalo.valid = _messageHalo.valid = false; _scaled?.Clear(); }
 
     private void OnDestroy()
     {
@@ -159,7 +157,6 @@ public class PixelHUD : MonoBehaviour
     {
         if (_stats == null) _stats = FindAnyObjectByType<PlayerStats>();
         if (_bag == null) _bag = FindAnyObjectByType<PotionBag>();
-        if (_player == null) _player = FindAnyObjectByType<FirstPersonController>();
         // The old HUD's own scripts switch some of its pieces back on, so keep them off.
         foreach (var go in hide) if (go != null && go.activeSelf) go.SetActive(false);
         _canvasComp.enabled = !PauseManager.IsPaused;   // the pause menu draws at the same order, so get out of its way
@@ -173,7 +170,6 @@ public class PixelHUD : MonoBehaviour
             CoinsAndKeys();
         }
         Potions();
-        Weapons();
         MessageLine();
         _texture.SetPixels32(_px);
         _texture.Apply(false);
@@ -215,60 +211,54 @@ public class PixelHUD : MonoBehaviour
         if (_bag == null) return;
         var list = new List<PotionBag.Kind>();
         if (_bag.Infinite) { if (_bag.Next != null) list.Add(_bag.Next); }
-        else foreach (var k in _bag.Queued) list.Add(k);
-        // Right to left: the next one against the edge, the rest queued off to its left, then the empty slots, as
-        // faint bottles, so it's plain how many more there's room for.
-        int x = _w - 6, bottom = _h - 6 - 9 - 6;
-        if (!_bag.Infinite) for (int i = list.Count; i < _bag.MaxCarried; i++) list.Add(null);
-        var slot = Icon(_bag.SlotIcon);
-        int right = x, top = bottom;
+        else foreach (var k in _bag.Stack) list.Add(k);
+        // A stack against the right edge: the first potion picked up is rightmost, each one after goes on its left,
+        // and the leftmost is the one thrown next. The slots still empty are faint bottles to their left, so it's
+        // plain how many more there's room for.
+        if (!_bag.Infinite) for (int i = list.Count; i < _bag.MaxCarried; i++) list.Insert(0, null);
+        var slot = Scaled(Icon(_bag.SlotIcon));
+        var icons = new List<(Color32[] px, int w, int h)>();
+        int width = 0;
+        foreach (var k in list)
+        {
+            var icon = k == null ? slot : Scaled(Icon(k.icon));
+            icons.Add(icon);
+            if (icon.px != null) width += icon.w + PotionGap;
+        }
+        int bottom = _h - 6 - 9 - 6;
+        int x = _w - 6 - Mathf.Max(0, width - PotionGap), left = x, top = bottom;
         int key = list.Count;
         foreach (var k in list) key = key * 31 + (k == null ? 0 : k.name.GetHashCode());
         bool fresh = !_potionHalo.valid || _potionHalo.key != key;
         _marking = fresh;
         for (int i = 0; i < list.Count; i++)
         {
-            if (list[i] == null)
-            {
-                if (slot.px == null) continue;
-                x -= slot.w;
-                top = Mathf.Min(top, bottom - slot.h);
-                Ghost(slot, x, bottom - slot.h);
-                x -= 2;
-                continue;
-            }
-            var icon = Icon(list[i].icon);
+            var icon = icons[i];
             if (icon.px == null) continue;
-            x -= icon.w;
             top = Mathf.Min(top, bottom - icon.h);
-            Blit(icon, x, bottom - icon.h, true, 1f);
-            if (i == 0) { Fill(x - 1, bottom + 2, icon.w + 2, 2, Gold); Fill(x - 1, bottom + 4, icon.w + 2, 1, Black); }
-            x -= i == 0 ? 5 : 2;
+            if (list[i] == null) Ghost(icon, x, bottom - icon.h);
+            else Blit(icon, x, bottom - icon.h, true, 1f);
+            x += icon.w + PotionGap;
         }
         _marking = false;
-        if (fresh) BuildHalo(_potionHalo, key, x, top - 1, right, bottom + 1);
+        if (fresh) BuildHalo(_potionHalo, key, left, top - 1, _w - 6, bottom + 1);
         ApplyHalo(_potionHalo, 1f);
     }
 
-    private void Weapons()
+    private const int PotionGap = 3;
+
+    // An icon drawn potionScale times bigger, each of its pixels a block.
+    private readonly Dictionary<Color32[], (Color32[] px, int w, int h)> _scaled = new();
+    private (Color32[] px, int w, int h) Scaled((Color32[] px, int w, int h) icon)
     {
-        if (_player == null || weaponIcons == null) return;
-        var weapons = _player.Weapons;
-        int n = Mathf.Min(weapons != null ? weapons.Count : 0, weaponIcons.Length);
-        const int cell = 30, gap = 3;
-        int x0 = (_w - (n * cell + (n - 1) * gap)) / 2, y = _h - cell - 7;
-        for (int i = 0; i < n; i++)
-        {
-            int x = x0 + i * (cell + gap);
-            bool held = i == _player.CurrentWeaponIndex;
-            Color32 col = i < weaponColors.Length ? (Color32)weaponColors[i] : (Color32)Color.white;
-            Fill(x, y, cell, cell, Black);
-            Frame(x, y, cell, cell, held ? col : new Color32(70, 66, 58, 255));
-            if (held) Frame(x + 1, y + 1, cell - 2, cell - 2, Darken(col, 0.5f));
-            var icon = Icon(weaponIcons[i]);
-            if (icon.px != null) Blit(icon, x + (cell - icon.w) / 2, y + (cell - icon.h) / 2, false, held ? 1f : 0.45f);
-            if (held) Fill(x + 3, y + cell + 2, cell - 6, 1, col);
-        }
+        float k = Mathf.Max(1f, potionScale);
+        if (icon.px == null || k == 1f) return icon;
+        int w = Mathf.RoundToInt(icon.w * k), h = Mathf.RoundToInt(icon.h * k);
+        if (_scaled.TryGetValue(icon.px, out var cached) && cached.w == w && cached.h == h) return cached;
+        var px = new Color32[w * h];
+        for (int j = 0; j < h; j++) for (int i = 0; i < w; i++)
+            px[j * w + i] = icon.px[Mathf.Min(icon.h - 1, (int)(j / k)) * icon.w + Mathf.Min(icon.w - 1, (int)(i / k))];
+        return _scaled[icon.px] = (px, w, h);
     }
 
     private void CoinsAndKeys()
@@ -356,7 +346,7 @@ public class PixelHUD : MonoBehaviour
         int pale = Mathf.RoundToInt(w * Mathf.Clamp01(frac + lost)) - fill;
         for (int j = 0; j < h; j++)
         {
-            int end = fill - (h > 3 ? j / 2 : 0);   // the end leans: a step back every two rows
+            int end = fill;   // square, like the box around it
             for (int i = 0; i < end; i++)
             {
                 Color32 c;
@@ -377,12 +367,6 @@ public class PixelHUD : MonoBehaviour
             int g = Mathf.RoundToInt(Mathf.Repeat(Time.unscaledTime * 90f, w + 40f)) - 20;
             for (int j = 0; j < h; j++)
                 for (int k = 0; k < 3; k++) { int gx = g + k - j; if (gx >= 0 && gx < w) Put(x + gx, y + j, k == 1 ? (Color32)Color.white : ramp.light); }
-            int s = Mathf.FloorToInt(Time.unscaledTime * 6f);
-            for (int k = 0; k < 3; k++)
-            {
-                int sx = x + w - 4 - ((s + k * 7) % 12), sy = y - 4 - ((s * 3 + k * 5) % 4);
-                Put(sx, sy, ramp.light);
-            }
         }
     }
 

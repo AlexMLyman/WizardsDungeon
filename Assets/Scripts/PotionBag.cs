@@ -4,8 +4,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// The potions the player carries, to throw as grenades (the Throw action: G, or the right bumper). They're
-/// thrown in the order they were picked up, oldest first; the HUD (PotionHUD) shows the next one. Works with
+/// The potions the player carries, to throw as grenades (the Throw action: G, or the right bumper). They're a
+/// stack: the last one picked up is thrown first (Alex, 2026-12-24); the HUD shows them, the next one leftmost. Works with
 /// any weapon in hand. Each kind has its own limit. Picked up through Pickup's Potion field.
 /// </summary>
 public class PotionBag : MonoBehaviour
@@ -35,7 +35,7 @@ public class PotionBag : MonoBehaviour
     [Tooltip("Where it leaves from, from the camera: right, up, forward.")]
     [SerializeField] private Vector3 throwFrom = new Vector3(0.2f, -0.15f, 0.4f);
 
-    private readonly Queue<Kind> _queue = new();
+    private readonly List<Kind> _stack = new();   // the next to throw first
     private InputAction _throw;
     private CharacterController _body;
     private float _nextThrow;
@@ -44,10 +44,10 @@ public class PotionBag : MonoBehaviour
     public event Action Changed;
 
     /// <summary>The potion that will be thrown next, or null.</summary>
-    public Kind Next => infinite ? Find(infiniteKind) ?? (kinds.Count > 0 ? kinds[0] : null) : _queue.Count > 0 ? _queue.Peek() : null;
-    public int Count => _queue.Count;
-    /// <summary>The potions carried, next first.</summary>
-    public IEnumerable<Kind> Queued => _queue;
+    public Kind Next => infinite ? Find(infiniteKind) ?? (kinds.Count > 0 ? kinds[0] : null) : _stack.Count > 0 ? _stack[0] : null;
+    public int Count => _stack.Count;
+    /// <summary>The potions carried, the next to throw first.</summary>
+    public IEnumerable<Kind> Stack => _stack;
     public bool Infinite => infinite;
     public int MaxCarried => maxCarried;
     /// <summary>The first kind's bottle, for drawing an empty slot.</summary>
@@ -56,7 +56,7 @@ public class PotionBag : MonoBehaviour
     public int CountOf(Kind kind)
     {
         int n = 0;
-        foreach (var k in _queue) if (k == kind) n++;
+        foreach (var k in _stack) if (k == kind) n++;
         return n;
     }
 
@@ -64,13 +64,13 @@ public class PotionBag : MonoBehaviour
 
     public bool HasRoom(string name)
     {
-        return Find(name) != null && _queue.Count < maxCarried;
+        return Find(name) != null && _stack.Count < maxCarried;
     }
 
     public bool Add(string name)
     {
         if (!HasRoom(name)) return false;
-        _queue.Enqueue(Find(name));
+        _stack.Insert(0, Find(name));
         Changed?.Invoke();
         return true;
     }
@@ -99,7 +99,7 @@ public class PotionBag : MonoBehaviour
         if (kind == null || Time.time < _nextThrow) return false;
         var cam = Camera.main;
         if (cam == null) return false;
-        if (!infinite) _queue.Dequeue();
+        if (!infinite) _stack.RemoveAt(0);
         _nextThrow = Time.time + throwGap;
         Transform eye = cam.transform;
         Vector3 from = eye.position + eye.right * throwFrom.x + eye.up * throwFrom.y + eye.forward * throwFrom.z;

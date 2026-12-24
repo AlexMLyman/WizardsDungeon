@@ -2,6 +2,16 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-24: A quieter HUD, and smashing ice
+
+Back on the HUD. The weapon slots had to go somewhere, and I'd been thinking they were needed so you could see each weapon's heat, since overheating and recharging are what stand in for ammo. First I sorted out what "heat" even means here: only the book really heats up. The amulet and the storm staff are shoot-then-wait weapons, like a shotgun that pumps itself between rounds. The book never locks until it's completely full, which should make it a little harder to learn. The starting staff gets no bar at all, just a hidden limit so an auto-clicker can't outdo the book.
+
+Claude mocked up two places for the slots, on a real screenshot of the Arena, and both made the screen look busy. So the slots are gone. The storm staff already shows when it's ready on the staff itself, with the spark climbing up it and the ball missing from its tip, so the plan is to do something like that for every weapon, and maybe one small bar if that's not enough.
+
+Small HUD fixes: the bars' ends leaned at an angle inside square boxes, which looked off, so now they're square. Potions are a stack now: the last one you picked up is the next one thrown. The first one you get sits at the right edge, the rest build up to its left, and the leftmost is the next. I got rid of the little marker under it, since the player can learn that. The bottles are bigger too. Twice size was too big and pixel art doesn't love in-between sizes, but 1.5 looks right. The full mana bar had some little sparkles over it that looked bad, so those are gone; the pulse and the shine stay.
+
+New rule I like a lot: the push normally does almost no damage, but push a frozen enemy and it smashes. Freeze a crowd with an ice potion, push, and they all burst into ice. It works, and it feels great.
+
 ## 2026-12-23: Potions, and calling down a storm
 
 Potion grenades are in: fire, ice and poison. G or the right bumper throws the next one. They smash on whatever they hit, no bouncing. I wanted each one to feel unmistakably like its element, not three colors of the same blast.
