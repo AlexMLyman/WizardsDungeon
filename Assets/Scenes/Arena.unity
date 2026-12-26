@@ -4047,8 +4047,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 317801979}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0.7071068, z: 0, w: 0.7071068}
-  m_LocalPosition: {x: 3, y: 1.425, z: 6}
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 16.5, y: 1.425, z: 3}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -5611,6 +5611,7 @@ MonoBehaviour:
   weaponDamage: 5
   impactForce: 225
   isAutomatic: 0
+  maxClicksPerSecond: 5
   fireClips: []
   fireAudioSource: {fileID: 0}
   fireAnim: {fileID: 0}
@@ -7721,6 +7722,7 @@ MonoBehaviour:
   weaponDamage: 15
   impactForce: 60
   isAutomatic: 1
+  maxClicksPerSecond: 5
   fireClips: []
   fireAudioSource: {fileID: 0}
   fireAnim: {fileID: 0}
@@ -11950,6 +11952,7 @@ MonoBehaviour:
   weaponDamage: 25
   impactForce: 400
   isAutomatic: 1
+  maxClicksPerSecond: 5
   fireClips: []
   fireAudioSource: {fileID: 0}
   fireAnim: {fileID: 1025711027}
@@ -17970,16 +17973,9 @@ MonoBehaviour:
   pixelsTall: 270
   font: {fileID: 11400000, guid: aca83c76aebabb249ba60e6fb4cebe78, type: 2}
   textSize: 17
-  weaponIcons:
-  - {fileID: 21300000, guid: 27c3d5a5f03500e48afa1dd95ee8ca38, type: 3}
-  - {fileID: -1922965447, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
-  - {fileID: 1327567576, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
-  - {fileID: -2013322247, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
-  weaponColors:
-  - {r: 0.8627451, g: 0.19607843, b: 0.20392157, a: 1}
-  - {r: 0.6901961, g: 0.32941177, b: 0.5803922, a: 1}
-  - {r: 0.8862745, g: 0.69803923, b: 0.28235295, a: 1}
-  - {r: 0.8862745, g: 0.36078432, b: 1, a: 1}
+  backdrop: 0.55
+  backdropFade: 7
+  potionScale: 1.5
   coinIcon: {fileID: -309047061, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
   keyIcon: {fileID: -2136722571, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
   hide:
@@ -23920,6 +23916,7 @@ GameObject:
   - component: {fileID: 1902206110}
   - component: {fileID: 1902206112}
   - component: {fileID: 1902206113}
+  - component: {fileID: 1902206114}
   m_Layer: 8
   m_Name: Staff
   m_TagString: Untagged
@@ -24020,6 +24017,7 @@ MonoBehaviour:
   weaponDamage: 15
   impactForce: 100
   isAutomatic: 0
+  maxClicksPerSecond: 5
   fireClips: []
   fireAudioSource: {fileID: 0}
   fireAnim: {fileID: 0}
@@ -24097,6 +24095,48 @@ MonoBehaviour:
   staticBob: 0
   staticBobSpeed: 2
   staticBobHeight: 0.05
+--- !u!114 &1902206114
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1902206108}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 43e87167cc630b04f9f19ea5b39b77e3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::StaffLife
+  glint: 1
+  glintEvery: {x: 1.6, y: 3}
+  glintTime: 0.3
+  haloMaterial: {fileID: 2100000, guid: cd4d8f26f45e1674b8d1f1b885f43a9e, type: 2}
+  halo: 1
+  haloColor: {r: 0.8941176, g: 0.1568627, b: 0.0941176, a: 1}
+  haloSize: 11
+  haloOpacity: 0.3
+  haloBreath: 0.25
+  haloBreathTime: 2.4
+  haloFlare: 1.6
+  orbiters: 3
+  orbitSize: {x: 7, y: 2.5}
+  orbitTilt: 30
+  orbitSpeed: 0.35
+  tail: 0
+  frontColor: {r: 1.0, g: 0.745098, b: 0.627451, a: 1}
+  midColor: {r: 0.9411765, g: 0.2352941, b: 0.1411765, a: 1}
+  backColor: {r: 0.5882353, g: 0.0784314, b: 0.0470588, a: 1}
+  shotSpin: 5
+  shotWiden: 0.6
+  wisps: 0
+  wispRate: 2
+  wispPerMeter: 0
+  wispLife: {x: 0.35, y: 0.8}
+  wispStart: {r: 0.9568627, g: 0.2823529, b: 0.1568627, a: 1}
+  wispEnd: {r: 0.4313725, g: 0.054902, b: 0.0313725, a: 1}
+  shotWisps: 8
+  shotColor: {r: 1.0, g: 0.345098, b: 0.1568627, a: 1}
+  shotTime: 0.35
 --- !u!1001 &1903083732
 PrefabInstance:
   m_ObjectHideFlags: 0

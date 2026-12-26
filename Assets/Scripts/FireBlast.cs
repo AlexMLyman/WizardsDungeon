@@ -31,8 +31,8 @@ public class FireBlast : PotionBurst
     [SerializeField] private float burstDamage = 40f;
     [SerializeField] private float burstForce = 450f;
     [Tooltip("It doesn't hurt the player, but throws them back up to this far (m) and up at this speed (m/s) at the middle, nothing at the edge.")]
-    [SerializeField] private float playerPush = 3.5f;
-    [SerializeField] private float playerLift = 4f;
+    [SerializeField] private float playerPush = 7f;
+    [SerializeField] private float playerLift = 6f;
 
     [Header("Burning")]
     [Tooltip("Seconds the floor burns after the whoosh.")]

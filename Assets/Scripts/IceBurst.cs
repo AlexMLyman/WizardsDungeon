@@ -48,8 +48,8 @@ public class IceBurst : PotionBurst
 
     [Header("Player")]
     [Tooltip("It doesn't hurt the player, but pushes them back up to this far (m) and up at this speed (m/s) at the middle, nothing at the edge.")]
-    [SerializeField] private float playerPush = 2.5f;
-    [SerializeField] private float playerLift = 2.5f;
+    [SerializeField] private float playerPush = 5f;
+    [SerializeField] private float playerLift = 4f;
 
     [SerializeField] private LayerMask surfaces = (1 << 0) | (1 << 3);
     [SerializeField] private LayerMask enemies = 1 << 6;

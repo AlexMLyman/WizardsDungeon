@@ -66,8 +66,8 @@ MonoBehaviour:
   afterDamage: 2.25
   afterPoison: 3
   bubblesPerSecond: 7
-  playerPush: 1.5
-  playerLift: 1.5
+  playerPush: 3
+  playerLift: 2.5
   surfaces:
     serializedVersion: 2
     m_Bits: 9

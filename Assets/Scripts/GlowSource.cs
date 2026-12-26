@@ -68,7 +68,8 @@ public class GlowSource : MonoBehaviour
         set { _level = value; ApplyHalo(); }
     }
 
-    private float Fade => _fade > 0f ? Mathf.Sqrt(Mathf.Clamp01((_hold + _fade - _age) / _fade)) : 1f;
+    private float _fadePower = 0.5f;   // 0.5 holds bright then drops; 2 starts dimming at once
+    private float Fade => _fade > 0f ? Mathf.Pow(Mathf.Clamp01((_hold + _fade - _age) / _fade), _fadePower) : 1f;
     private float Strength => strength * _level * Fade;
     private Vector3 FlamePosition => flame != null ? flame.position : transform.position;
     private float SqrDistance => (FlamePosition - _sortFrom).sqrMagnitude;
@@ -82,6 +83,7 @@ public class GlowSource : MonoBehaviour
         _lightOff = _haloOff = false;
         _hold = 0f;
         _fade = fadeTime;
+        _fadePower = 0.5f;
         if (particles != null)
         {
             _hold = particles.main.duration;
@@ -114,6 +116,16 @@ public class GlowSource : MonoBehaviour
     }
 
     private void OnValidate() => ApplyHalo();
+
+    /// <summary>Starts fading out now, over this many seconds, whatever the Fade Time says. A power of 0.5 holds
+    /// bright and drops at the end (the usual impact); 2 starts dimming straight away.</summary>
+    public void FadeOver(float seconds, float power = 0.5f)
+    {
+        _fadePower = power;
+        _age = 0f;
+        _hold = 0f;
+        _fade = Mathf.Max(0.01f, seconds);
+    }
 
     /// <summary>For lights made in code, such as the one over a lava pool.</summary>
     public void Configure(Color lightColor, float reach, float lightStrength)

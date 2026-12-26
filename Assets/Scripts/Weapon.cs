@@ -7,6 +7,8 @@ public class Weapon : MonoBehaviour
     [SerializeField] protected float weaponDamage = 15f;
     [SerializeField] protected float impactForce = 500f;
     [SerializeField] protected bool isAutomatic = true;
+    [Tooltip("For a weapon fired one click at a time: the most shots a second, however fast the clicks (Alex, 2026-12-24: so an auto-clicker can't outdo the book). Hidden: a click a little too early is held and fires the moment it can, rather than being lost. 0 for no cap.")]
+    [SerializeField, Min(0f)] protected float maxClicksPerSecond = 5f;
 
     [Header("Weapon Effects")]
     [SerializeField] protected AudioClip[] fireClips;
@@ -64,6 +66,12 @@ public class Weapon : MonoBehaviour
         _restPosition = transform.localPosition;
     }
 
+    /// <summary>Once per shot, as it fires (StaffLife flashes the gem on it).</summary>
+    public event System.Action Fired;
+
+    private float _clickHeldUntil = -1f;
+    private const float ClickHold = 0.12f;   // how long an early click waits to fire
+
     // 0 right after firing, 1 once fireCooldownTimer has fully counted back down to 0 (ready to
     // fire again). Read by WeaponCooldownAura to drive a "charging up" visual. Virtual so
     // subclasses with their own recovery state (e.g. MachineGun's reload) can report that
@@ -77,11 +85,15 @@ public class Weapon : MonoBehaviour
         }
 
         // Determine if a shot should be fired this frame
-        bool shouldFire = isAutomatic ? isAttacking : (isAttacking && !wasAttackingLastFrame);
+        bool pressed = !isAutomatic && isAttacking && !wasAttackingLastFrame;
+        if (pressed) _clickHeldUntil = Time.time + ClickHold;
+        bool shouldFire = isAutomatic ? isAttacking : Time.time <= _clickHeldUntil;
 
         if (shouldFire && fireCooldownTimer <= 0 && CanFire()){
             Fire();
-            fireCooldownTimer = fireRate;
+            _clickHeldUntil = -1f;
+            float gap = !isAutomatic && maxClicksPerSecond > 0f ? Mathf.Max(fireRate, 1f / maxClicksPerSecond) : fireRate;
+            fireCooldownTimer = gap;
         }
     }
 
@@ -112,6 +124,7 @@ public class Weapon : MonoBehaviour
     // trigger this exactly once per shot instead of once per pellet.
     protected void PlayFireEffects()
     {
+        Fired?.Invoke();
         if (fireAnim != null) fireAnim.PlayFireAnimation();
 
         if (fireAudioSource != null && fireClips.Length > 0)

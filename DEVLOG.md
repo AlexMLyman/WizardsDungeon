@@ -2,6 +2,18 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-26: Making the starting staff feel alive
+
+A whole day on the starting staff, the weapon you'll hold the most. First a hidden limit of five clicks a second, so an auto-clicker can't beat the book. I kept the kick as it is, because the staff flinging back feels like casting a fishing line.
+
+Then bringing it to life. The first tries had a shine that nudged the whole staff over a pixel and a dithered halo that just sat there looking stupid. After a few rounds the gem is a brighter scarlet (Claude redrew it in a few reds and I picked "Scarlet 1"), with a soft halo, a glint, and three little motes orbiting it. The wisps drifting off it looked busy whenever I moved, so they're off.
+
+The shot took the longest, and it's where I worked out what I actually want from every weapon. The storm staff already does it: drawn pixels on the weapon show it's alive, and when you fire, they become the shot. Shots should be drawn sprites in two or three colors, like the goblin mage's fireball and the Phantom's skull, not piles of particles. And when they hit, they break into pieces that make sense for what they were.
+
+Getting there: an ember trail (no), a gem shot (no), a neat round orb that looked like an art class sketch sliding along a ruler (no), and finally a boiling scarlet blob. The first blob was lopsided and seemed to spin. The hit was glass shards first, and it really did feel like breaking a glass ball, not a magic one. Now the ball breaks back into the motes that made it: they burst out fast, twinkle and burn out. I missed the old bouncing flame bits, but the flame sprite never fit, so now there are a few tumbling droplets and blobs and one upright spark cross. On walls it leaves a splat whose glow starts dimming the moment it lands. The splat used to stick to enemies, and when one died and flew off, the splat hung in the air. Now it only goes on walls and floors.
+
+Also: potions now throw me twice as far. Rocket-potion jumping is on.
+
 ## 2026-12-24: A quieter HUD, and smashing ice
 
 Back on the HUD. The weapon slots had to go somewhere, and I'd been thinking they were needed so you could see each weapon's heat, since overheating and recharging are what stand in for ammo. First I sorted out what "heat" even means here: only the book really heats up. The amulet and the storm staff are shoot-then-wait weapons, like a shotgun that pumps itself between rounds. The book never locks until it's completely full, which should make it a little harder to learn. The starting staff gets no bar at all, just a hidden limit so an auto-clicker can't outdo the book.

@@ -61,8 +61,8 @@ MonoBehaviour:
   spikeLength: {x: 0.5, y: 1.2}
   spikeWidth: {x: 2, y: 3.5}
   spikeGrow: 0.08
-  playerPush: 2.5
-  playerLift: 2.5
+  playerPush: 5
+  playerLift: 4
   surfaces:
     serializedVersion: 2
     m_Bits: 9

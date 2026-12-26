@@ -172,8 +172,8 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 10
   m_MaskInteraction: 0
-  m_Sprite: {fileID: 4840657630607113637, guid: a722d905044623247a15ee3f5bd7e010, type: 3}
-  m_Color: {r: 1, g: 0.3137255, b: 0.19607843, a: 1}
+  m_Sprite: {fileID: 21300000, guid: 29cc991fa7f6c4a4b8ba22b381ff612e, type: 3}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
   m_DrawMode: 0
@@ -209,6 +209,7 @@ GameObject:
   - component: {fileID: -3481198754304892801}
   - component: {fileID: 8060351308261704965}
   - component: {fileID: 5635043736485806320}
+  - component: {fileID: 4892352618930506663}
   m_Layer: 0
   m_Name: Tracer
   m_TagString: Untagged
@@ -245,7 +246,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2154f92c56c94b74998037445f0860d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Projectile
-  hitEffect: {fileID: 8251890941476571977, guid: c16457443d62fc24dbee24dbce21afd5, type: 3}
+  hitEffect: {fileID: 190153004207578540, guid: 20ec75f797aa4cc4faea65f57b7a5e2b, type: 3}
+  wobble: 0
+  wobbleRate: 6
 --- !u!114 &8060351308261704965
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -281,6 +284,36 @@ MonoBehaviour:
   halo: {fileID: 5514483606597035136}
   fadeTime: 0
   particles: {fileID: 0}
-  sprite: {fileID: 0}
-  frames: []
-  framesPerSecond: 10
+  sprite: {fileID: 6847521186686171475}
+  frames:
+  - {fileID: 21300000, guid: 29cc991fa7f6c4a4b8ba22b381ff612e, type: 3}
+  - {fileID: 21300000, guid: ab15e15bfd335de40b37a833724233f2, type: 3}
+  - {fileID: 21300000, guid: 520500fbac71a194aa91bc09db022887, type: 3}
+  - {fileID: 21300000, guid: ade0b68d46fa8c34e90aad219a144d11, type: 3}
+  - {fileID: 21300000, guid: 756f75ba1e8ff0a468e41ce16638a475, type: 3}
+  - {fileID: 21300000, guid: 21d674cde70c05f488b2d43fa9308da9, type: 3}
+  framesPerSecond: 15
+--- !u!114 &4892352618930506663
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8482200456049085883}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: cc9ec738a23026f4db6296ec11fdce55, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ShotTrail
+  perMeter: 2
+  life: {x: 0.25, y: 0.6}
+  pixelSize: 0.0625
+  drift: 0.5
+  fall: 0.15
+  carry: 0.04
+  pale: {r: 1, g: 0.5882353, b: 0.5019608, a: 1}
+  bright: {r: 1, g: 0.29803923, b: 0.19607843, a: 1}
+  red: {r: 0.89411765, g: 0.14901961, b: 0.10980392, a: 1}
+  dark: {r: 0.627451, g: 0.08627451, b: 0.0627451, a: 1}
+  carryOn: 8
+  carryOnSpeed: {x: 1.5, y: 4}
