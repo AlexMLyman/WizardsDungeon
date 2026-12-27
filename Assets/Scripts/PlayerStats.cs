@@ -19,6 +19,8 @@ public class PlayerStats : MonoBehaviour, IDamageable
     [SerializeField] private float maxMana = 100f;
     [Tooltip("Mana granted per enemy kill, via GameEventManager.onEnemyKilled.")]
     [SerializeField] private float manaPerKill = 10f;
+    [Tooltip("Test switch: mana is always full, so specials can be cast again and again.")]
+    [SerializeField] private bool alwaysFullMana;
     private float _currentMana;
 
     [Header("Score")]
@@ -39,7 +41,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
         _currentArmor = 0;
         // Mana and score both start empty - mana is charged up toward special attacks rather
         // than starting full like health, and score is a pure accumulator.
-        _currentMana = 0;
+        _currentMana = alwaysFullMana ? maxMana : 0;
         _score = 0;
 
         _controller = GetComponent<FirstPersonController>();
@@ -276,7 +278,7 @@ public class PlayerStats : MonoBehaviour, IDamageable
     {
         if (!HasEnoughMana(amount)) return false;
 
-        _currentMana -= amount;
+        if (!alwaysFullMana) _currentMana -= amount;
         onManaChanged.Invoke(_currentMana, maxMana); // Update UI
         return true;
     }

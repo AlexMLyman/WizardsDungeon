@@ -33,6 +33,7 @@ Shader "Custom/Lava"
         #include "PoisonField.hlsl"
         #include "FrostField.hlsl"
         #include "StormField.hlsl"
+        #include "CrimsonDark.hlsl"
 
         TEXTURE2D(_Noise);
         SAMPLER(sampler_Noise);
@@ -117,6 +118,7 @@ Shader "Custom/Lava"
                 if (_PoisonAt.w > 0) lava.rgb = PoisonField(lava.rgb, input.positionWS, n);
                 if (_IceAt.w > 0) lava.rgb = FrostField(lava.rgb, input.positionWS, n);
                 if (_StormAt.w > 0) lava.rgb = StormField(lava.rgb, input.positionWS, n);
+                if (_CrimsonDark > 0) lava.rgb = CrimsonDark(lava.rgb, input.positionWS, n);
                 return lava;
             }
             ENDHLSL

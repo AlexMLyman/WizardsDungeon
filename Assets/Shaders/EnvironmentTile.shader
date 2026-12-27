@@ -25,6 +25,7 @@ Shader "Custom/EnvironmentTile"
         #include "PoisonField.hlsl"
         #include "FrostField.hlsl"
         #include "StormField.hlsl"
+        #include "CrimsonDark.hlsl"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
@@ -127,6 +128,7 @@ Shader "Custom/EnvironmentTile"
                 if (_PoisonAt.w > 0) color = PoisonField(color, input.positionWS, n);
                 if (_IceAt.w > 0) color = FrostField(color, input.positionWS, n);
                 if (_StormAt.w > 0) color = StormField(color, input.positionWS, n);
+                if (_CrimsonDark > 0) color = CrimsonDark(color, input.positionWS, n);
                 return half4(color, 1);
             }
             ENDHLSL

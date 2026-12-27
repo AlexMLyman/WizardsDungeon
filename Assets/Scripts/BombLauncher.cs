@@ -50,6 +50,9 @@ public class BombLauncher : Weapon
     private InputAction _special;
     private StormCall _storm;
 
+    /// <summary>The world-pixel material its lightning is drawn with; the starting staff's special borrows it.</summary>
+    public Material ArcMaterial => bombPrefab != null ? bombPrefab.ArcMaterial : null;
+
     private Vector3 _chargeFull;
     private ElectricBolt _chargeBolt;
     private ElectricBomb _live;
@@ -181,6 +184,8 @@ public class BombLauncher : Weapon
     {
         if (_storm != null || cameraTransform == null || bombPrefab == null) return;
         if (!freeSpecial && (_playerStats == null || !_playerStats.ConsumeMana(skyfall.cost))) return;
+        SpecialCast.ClearShots();
+        SpecialCast.Guard(skyfall.gather + skyfall.strikeTime + 0.4f);   // no enemy shot gets through while the storm strikes
         StartCoroutine(RaiseRoutine(raise, 0.12f, skyfall.gather + 0.25f, 0.35f));
         _storm = StormCall.Cast(skyfall, cameraTransform, bombPrefab.ArcMaterial, bombPrefab.SparksPrefab, bombPrefab.Colors);
     }

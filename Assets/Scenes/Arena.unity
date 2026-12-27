@@ -20142,6 +20142,7 @@ MonoBehaviour:
   armorAbsorptionRatio: 0.5
   maxMana: 100
   manaPerKill: 10
+  alwaysFullMana: 1
   onHealthChanged:
     m_PersistentCalls:
       m_Calls:
@@ -23917,6 +23918,7 @@ GameObject:
   - component: {fileID: 1902206112}
   - component: {fileID: 1902206113}
   - component: {fileID: 1902206114}
+  - component: {fileID: 1902206115}
   m_Layer: 8
   m_Name: Staff
   m_TagString: Untagged
@@ -24123,11 +24125,11 @@ MonoBehaviour:
   orbitTilt: 30
   orbitSpeed: 0.35
   tail: 0
-  frontColor: {r: 1.0, g: 0.745098, b: 0.627451, a: 1}
+  frontColor: {r: 1, g: 0.745098, b: 0.627451, a: 1}
   midColor: {r: 0.9411765, g: 0.2352941, b: 0.1411765, a: 1}
   backColor: {r: 0.5882353, g: 0.0784314, b: 0.0470588, a: 1}
   shotSpin: 5
-  shotWiden: 0.6
+  squeezeTime: 0.4
   wisps: 0
   wispRate: 2
   wispPerMeter: 0
@@ -24135,8 +24137,53 @@ MonoBehaviour:
   wispStart: {r: 0.9568627, g: 0.2823529, b: 0.1568627, a: 1}
   wispEnd: {r: 0.4313725, g: 0.054902, b: 0.0313725, a: 1}
   shotWisps: 8
-  shotColor: {r: 1.0, g: 0.345098, b: 0.1568627, a: 1}
+  shotColor: {r: 1, g: 0.345098, b: 0.1568627, a: 1}
   shotTime: 0.35
+--- !u!114 &1902206115
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1902206108}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9967bda934ba6b40a4778e6292101c6, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::CrimsonBloom
+  cost: 100
+  freeSpecial: 0
+  blobPrefab: {fileID: 8482200456049085883, guid: 4f45b9c448563654f80f35372a89842b, type: 3}
+  hitPrefab: {fileID: 190153004207578540, guid: 20ec75f797aa4cc4faea65f57b7a5e2b, type: 3}
+  blobScale: 1.4
+  raise: {x: 0, y: 0.12, z: 0}
+  lightColor: {r: 1, g: 0.5882353, b: 0.5019608, a: 1}
+  midColor: {r: 1, g: 0.29803923, b: 0.19607843, a: 1}
+  darkColor: {r: 0.627451, g: 0.08627451, b: 0.0627451, a: 1}
+  pixel: 0.0625
+  pixelDistance: 8
+  gatherTime: 0.7
+  gatherMotes: 70
+  gatherFrom: {x: 3, y: 12}
+  markTime: 0.35
+  markRadius: 0.6
+  range: 60
+  aimRadius: 0.6
+  runSpeed: 45
+  aimedDamage: 250
+  damage: 150
+  force: 700
+  trailStep: 0.18
+  flashTime: 0.08
+  releaseTime: 0.45
+  slowScale: 0.3
+  slowEase: 0.4
+  castShake: 0.35
+  hitShake: 0.25
+  releaseShake: 1
+  surfaces:
+    serializedVersion: 2
+    m_Bits: 9
 --- !u!1001 &1903083732
 PrefabInstance:
   m_ObjectHideFlags: 0

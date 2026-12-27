@@ -14,6 +14,14 @@ Getting there: an ember trail (no), a gem shot (no), a neat round orb that looke
 
 Also: potions now throw me twice as far. Rocket-potion jumping is on.
 
+Then the staff's special, Crimson Bloom. I decided what specials are for: clearing the room. You hit it and breathe a sigh of relief, even if your aim was sloppy, and each one has to look like it grew out of its weapon. The first try was a big blob that split, and it was just "shoot a big ball". Skyfall feels like the heavens opening; this didn't.
+
+So now it's in beats, with the game slowed right down. The level goes dark in dithers (dark, not red, because red means you're hurt), and faint crimson rings sweep in across the floor. The staff lifts in your hand, its halo turns into dithered dots, and motes stream in from the room into the gem. Every enemy in view gets three motes circling it, the staff's own three handed out. Then a big blob goes Yondu's-arrow style through all of them, the one I aimed at first, leaving a scarlet trail that flashes white and bursts into sparks at the end as time snaps back.
+
+Things that went wrong on the way: I asked for the staff upright in the middle, held in both hands, and it covered the crosshair and hid the ball, so it's just raised in the right hand now. Claude worked the angle out from the sprite instead of guessing, which I'd asked for. The first dither glow was chunky, then too filled in; now each ring outwards has fewer and fainter dots. The trail was a line of sparks, then a solid core that started as a big salmon block in your face. The motes being sucked in all drew over the staff, so they seemed to come from between me and it.
+
+A rule for every special: casting one knocks enemy shots out of the air, and none get through while it plays. Getting shot four times the moment you cast your big move feels awful. Same for Skyfall.
+
 ## 2026-12-24: A quieter HUD, and smashing ice
 
 Back on the HUD. The weapon slots had to go somewhere, and I'd been thinking they were needed so you could see each weapon's heat, since overheating and recharging are what stand in for ammo. First I sorted out what "heat" even means here: only the book really heats up. The amulet and the storm staff are shoot-then-wait weapons, like a shotgun that pumps itself between rounds. The book never locks until it's completely full, which should make it a little harder to learn. The starting staff gets no bar at all, just a hidden limit so an auto-clicker can't outdo the book.

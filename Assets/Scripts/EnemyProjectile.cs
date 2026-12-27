@@ -37,6 +37,7 @@ public class EnemyProjectile : MonoBehaviour
     private void Update()
     {
         if (_hasHit) return;
+        if (SpecialCast.Guarding) { FizzleOut(); return; }   // a special is playing: no shot gets through
 
         float step = _speed * Time.deltaTime;
         Vector3 start = transform.position;

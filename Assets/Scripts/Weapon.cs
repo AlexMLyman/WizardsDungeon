@@ -69,6 +69,19 @@ public class Weapon : MonoBehaviour
     /// <summary>Once per shot, as it fires (StaffLife flashes the gem on it).</summary>
     public event System.Action Fired;
 
+    /// <summary>For a weapon's special: the player's eye, what shots can hit, and the usual firing kick and sound.</summary>
+    public Transform Eye => cameraTransform;
+    public LayerMask HittableMask => _hittableMask;
+    public void PlayCastEffects() => PlayFireEffects();
+    /// <summary>The same without the kick, for while a special is holding the weapon itself.</summary>
+    public void PlayCastEffectsNoKick()
+    {
+        var anim = fireAnim;
+        fireAnim = null;
+        PlayFireEffects();
+        fireAnim = anim;
+    }
+
     private float _clickHeldUntil = -1f;
     private const float ClickHold = 0.12f;   // how long an early click waits to fire
 
@@ -260,25 +273,33 @@ public class Weapon : MonoBehaviour
 
     // Lifts this weapon by offset (casting a special), holds it, and lowers it again, with its bob paused the
     // way the switch slides pause it. Real seconds, so slow motion doesn't drag it out.
-    public System.Collections.IEnumerator RaiseRoutine(Vector3 offset, float up, float hold, float down)
+    // tilt turns it as well, in degrees (positive is anticlockwise on screen); don't kick it while it's held.
+    public System.Collections.IEnumerator RaiseRoutine(Vector3 offset, float up, float hold, float down, float tilt = 0f)
     {
         if (_bob != null) _bob.enabled = false;
         Vector3 start = transform.localPosition, high = _restPosition + offset;
+        Quaternion rest = transform.localRotation, turned = rest * Quaternion.Euler(0f, 0f, tilt);
         for (float t = 0f; t < up; t += Time.unscaledDeltaTime)
         {
             float k = Mathf.Clamp01(t / up);
-            transform.localPosition = Vector3.Lerp(start, high, 1f - (1f - k) * (1f - k));
+            float e = 1f - (1f - k) * (1f - k);
+            transform.localPosition = Vector3.Lerp(start, high, e);
+            if (tilt != 0f) transform.localRotation = Quaternion.Slerp(rest, turned, e);
             yield return null;
         }
         transform.localPosition = high;
+        if (tilt != 0f) transform.localRotation = turned;
         yield return new WaitForSecondsRealtime(hold);
         for (float t = 0f; t < down; t += Time.unscaledDeltaTime)
         {
             float k = Mathf.Clamp01(t / down);
-            transform.localPosition = Vector3.Lerp(high, _restPosition, k * k * (3f - 2f * k));
+            float e = k * k * (3f - 2f * k);
+            transform.localPosition = Vector3.Lerp(high, _restPosition, e);
+            if (tilt != 0f) transform.localRotation = Quaternion.Slerp(turned, rest, e);
             yield return null;
         }
         transform.localPosition = _restPosition;
+        if (tilt != 0f) transform.localRotation = rest;
         if (_bob != null) _bob.enabled = true;
     }
 

@@ -92,11 +92,24 @@ public class StaffLife : MonoBehaviour
 
     private float _nextGlint, _glintAt = -10f, _shotAt = -10f, _orbitTurn;
 
+    /// <summary>Set by the special (CrimsonBloom), 0 to 1: the halo swells and the motes spin faster as it gathers.</summary>
+    public float Surge { get; set; }
+    /// <summary>Set by the special while its motes are out marking enemies.</summary>
+    public bool HideMotes { get; set; }
+    /// <summary>Set by the special, 0 to 1: motes are sucked in from all round into the gem, like the Phantom
+    /// charging, faster the higher it is.</summary>
+    public float Intake { get; set; }
+
+    private class Inflow { public SpriteRenderer r; public Vector2 from; public float age, life; public int size; }
+    private readonly List<Inflow> _inflow = new List<Inflow>();
+    private float _inflowDue;
+
     private class Orbiter { public SpriteRenderer head; public SpriteRenderer[] tail; public float offset, radiusJitter; }
     private readonly List<Orbiter> _orbit = new();
 
     private static readonly int OwnColorId = Shader.PropertyToID("_OwnColor");
     private static readonly int IntensityId = Shader.PropertyToID("_Intensity");
+    private static readonly int DitherId = Shader.PropertyToID("_Dither");
 
     private void Awake()
     {
@@ -165,13 +178,16 @@ public class StaffLife : MonoBehaviour
             _halo.enabled = shown && halo;
             float breath = 1f + haloBreath * Mathf.Sin(now / Mathf.Max(0.1f, haloBreathTime) * Mathf.PI * 2f);
             _haloBlock.SetVector(OwnColorId, new Vector4(haloColor.r, haloColor.g, haloColor.b, 1f));
-            _haloBlock.SetFloat(IntensityId, breath * (1f + haloFlare * shot * shot));
+            _haloBlock.SetFloat(IntensityId, breath * (1f + haloFlare * shot * shot) * (1f + Surge * 0.5f));
+            _haloBlock.SetFloat(DitherId, Surge);   // as the special builds, the glow turns to dither
             _halo.SetPropertyBlock(_haloBlock);
             Place(_halo.transform, _gemPx);
+            float swell = haloSize / _ppu * (1f + Surge * 0.35f);
+            _halo.transform.localScale = new Vector3(swell, swell, swell);
         }
 
         // The orbit: a tilted ring around the gem. The far half passes behind the staff.
-        float spin = 1f + (shotSpin - 1f) * shot * shot;
+        float spin = (1f + (shotSpin - 1f) * shot * shot) * (1f + Surge * 5f);
         _orbitTurn += orbitSpeed * spin * dt;
         // Squeezed into the gem by a shot, then easing back out.
         float back = Mathf.Clamp01((now - _shotAt) / Mathf.Max(0.01f, squeezeTime));
@@ -181,7 +197,7 @@ public class StaffLife : MonoBehaviour
             for (int k = 0; k <= o.tail.Length; k++)
             {
                 var r = k == 0 ? o.head : o.tail[k - 1];
-                r.enabled = shown && widen > 0.2f;
+                r.enabled = shown && widen > 0.2f && !HideMotes;
                 // Each tail pixel trails a little further back along the ring.
                 float a = (_orbitTurn + o.offset) * Mathf.PI * 2f - k * 0.32f;
                 float depth = Mathf.Sin(a);   // 1 nearest the camera, -1 farthest
@@ -197,6 +213,39 @@ public class StaffLife : MonoBehaviour
                 r.color = c;
                 Place(r.transform, at);
             }
+        }
+
+        // Sucked in: pixels appear around the gem and rush into it, faster and faster.
+        float rdt = Time.unscaledDeltaTime;   // real time, so it keeps going in the special's slow motion
+        if (Intake > 0f && shown)
+        {
+            _inflowDue += rdt * Intake * 240f;
+            while (_inflowDue >= 1f)
+            {
+                _inflowDue -= 1f;
+                float ang = Random.Range(0f, Mathf.PI * 2f);
+                var f = _inflow.Find(x => !x.r.enabled) ?? AddInflow();
+                f.from = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * Random.Range(10f, 34f) * (0.6f + 0.4f * Intake);
+                f.size = Random.value < 0.4f ? 3 : 2;
+                f.r.transform.localScale = new Vector3(f.size, f.size, 1f);
+                f.age = 0f;
+                f.life = Random.Range(0.18f, 0.35f);
+                f.r.enabled = true;
+                // Half pass behind the staff, so they read as coming from the room, not from between you and it.
+                f.r.sortingOrder = Random.value < 0.5f ? _staff.sortingOrder - 1 : _staff.sortingOrder + 1;
+                float roll = Random.value;
+                f.r.color = roll < 0.35f ? frontColor : roll < 0.8f ? midColor : backColor;
+            }
+        }
+        foreach (var f in _inflow)
+        {
+            if (!f.r.enabled) continue;
+            f.age += rdt;
+            float k = f.age / f.life;
+            if (k >= 1f || !shown) { f.r.enabled = false; continue; }
+            Vector2 at = _gemPx + f.from * (1f - k) * (1f - k);
+            float half = f.size % 2 == 1 ? 0.5f : 0f;   // on the staff's pixel grid, whatever its size
+            Place(f.r.transform, new Vector2(Mathf.Floor(at.x) + half, Mathf.Floor(at.y) + half));
         }
 
         // Wisps: let go at the gem, left behind in the world.
@@ -332,6 +381,13 @@ public class StaffLife : MonoBehaviour
             for (int k = 0; k < tail; k++) o.tail[k] = Dot("Tail");
             _orbit.Add(o);
         }
+    }
+
+    private Inflow AddInflow()
+    {
+        var f = new Inflow { r = Dot("Inflow") };
+        _inflow.Add(f);
+        return f;
     }
 
     private SpriteRenderer Dot(string name)
