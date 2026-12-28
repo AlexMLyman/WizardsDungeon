@@ -2,6 +2,20 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-28: Crimson Bloom, take two
+
+Small thing first: the fire grenade's ring used to climb walls as a full circle, so now it fades out going up, like the ice one does. Same for the poison cloud's edge.
+
+Then the whole day on making Crimson Bloom as cool as the other two specials. My first thought was the room itself, since Skyfall gets a storm and the book gets Matrix rain while this one got a few red circles. Claude mocked up flowers blooming under every hit (I didn't want them at all) and veins shooting out from your feet across the floor and up the walls. The veins got built, and they looked like we were draining the life out of everyone, which is a weird thing for a staff that throws a ball. Back to the drawing board.
+
+What fixed it was making it gratuitous. Now the ball goes back and forth through everyone, looping round in wide half circles at the end of each pass, so every enemy gets hit two or three times. Except it didn't at first, because every enemy we have dies on the first hit, and the ball skipped the dead. So nobody dies during the run anymore: every hit staggers them, and all the damage lands at once when time snaps back. That moment is the payoff now.
+
+Then the hits didn't feel like hits. It turned out everything about a hit runs on game time, and the special slows the game to 15%, so every hit was playing seven times too slow while the ball zipped past. Now the hits run in real time, they're drawn in front of the enemy, and the ball stitches through each one, in front, then behind. Enemies pop up and tip a little on every hit, and that's when it finally felt like hitting them.
+
+The room: the ball is the only light, motes hang in the air and get swept up as it passes (I love those), and it burns a line into the floor under its path, so by the end there's a web across the room that flashes white and burns out. For the floor, little boiling bubbles were too busy, glowing tile seams turned the whole room red, and a faint drifting crimson haze won. There's a fainter haze on the ceiling now too, which I haven't seen yet.
+
+Next: the amulet.
+
 ## 2026-12-27: The book
 
 All day on the book. First its bob: the staves bob with your steps, but the book floats, and adding the two together looked awkward, so Claude built a few versions I could flip between with a key while playing. Its lean while firing was also wobbling back and forth on its own, so now it just tips forward while you fire and settles back after. It shoots runes now, not coins, gold for the moment. I tried a dark outline around them so they wouldn't get lost against the walls, and it looked completely out of place, because nothing else in the game has one. Rapid fire turned out to be the whole problem with its look: every trail spark and hit particle was multiplied by ten shots a second, and the runes got lost in their own mess. So everything is toned way down. A hit is a small spark and a couple of broken rune pieces, and on a wall it leaves a flat amber mark that fades. Claude mocked up the rune being written onto the wall stroke by stroke, and it was too fast to read.

@@ -15,6 +15,7 @@ public class Billboard : MonoBehaviour
     /// <summary>How far the sprite has tipped over while facing the camera, in degrees.</summary>
     public float Roll { get; private set; }
     private float _lean, _rollTo, _leanTo, _settle;
+    private float _tip, _tipAt = float.NegativeInfinity, _tipTime = 1f;
 
     private EnemyBrain _brain;
     private EnemyLook _look;
@@ -64,6 +65,17 @@ public class Billboard : MonoBehaviour
         _settle = settle;
     }
 
+    /// <summary>
+    /// Tips it sideways by roll degrees and back over time, in real seconds so it shows even in a special's slow
+    /// motion (CrimsonBloom's hits). A quick kick, then easing back.
+    /// </summary>
+    public void Tip(float roll, float time)
+    {
+        _tip = roll;
+        _tipAt = Time.unscaledTime;
+        _tipTime = Mathf.Max(time, 0.01f);
+    }
+
     private void OnCameraUpdated(CinemachineBrain brain)
     {
         UpdateFacing();
@@ -103,6 +115,9 @@ public class Billboard : MonoBehaviour
         _lean = Mathf.Lerp(_lean, _leanTo, settled);
         float waddleZ = Lean;
 
-        transform.rotation = facingRotation * Quaternion.Euler(_lean, 0f, waddleZ + Roll);
+        float k = (Time.unscaledTime - _tipAt) / _tipTime;
+        float tip = k < 1f ? _tip * Mathf.Min(1f, k * 8f) * (1f - k) * (1f - k) : 0f;
+
+        transform.rotation = facingRotation * Quaternion.Euler(_lean, 0f, waddleZ + Roll + tip);
     }
 }

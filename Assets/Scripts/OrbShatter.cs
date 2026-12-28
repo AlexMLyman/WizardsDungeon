@@ -83,6 +83,8 @@ public class OrbShatter : MonoBehaviour
 
     private float _age;
     private ParticleSystem _ps;
+    /// <summary>Plays in real seconds, so it isn't lost in a special's slow motion (CrimsonBloom). Set before Start.</summary>
+    [System.NonSerialized] public bool RealTime;
     private static Material _chipMaterial;
 
     private void Start()
@@ -129,11 +131,13 @@ public class OrbShatter : MonoBehaviour
         }
         if (pieces == Pieces.Motes) BuildMotes(back); else BuildChips(back);
         if (_ps != null) _ps.transform.position = flash != null ? flash.transform.position : at;
+        if (RealTime)
+            foreach (var p in GetComponentsInChildren<ParticleSystem>(true)) { var m = p.main; m.useUnscaledTime = true; }
     }
 
     private void Update()
     {
-        _age += Time.deltaTime;
+        _age += RealTime ? Time.unscaledDeltaTime : Time.deltaTime;
         if (flash != null)
         {
             // Billboarded, so the drawn flash always faces the camera square on.

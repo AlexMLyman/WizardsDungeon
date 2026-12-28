@@ -53,6 +53,10 @@ public class EnemySquashHop : MonoBehaviour
     public void Jolt(float size = 1f) { _joltedAt = Time.time; _joltSize = size; }
     private float _joltSize = 1f;
 
+    /// <summary>Pops it up off the ground by height (m) and back down over time, in real seconds so it shows even in a special's slow motion (CrimsonBloom's hits).</summary>
+    public void Pop(float height, float time) { _popHeight = height; _poppedAt = Time.unscaledTime; _popTime = Mathf.Max(time, 0.01f); }
+    private float _popHeight, _poppedAt = float.NegativeInfinity, _popTime = 1f;
+
     // The rest pose is read once. Reading it again on every enable would keep a half-squashed pose
     // for good if a hit interrupted the windup.
     private void Awake()
@@ -78,6 +82,8 @@ public class EnemySquashHop : MonoBehaviour
         Pose();
         float jolt = 1f - (Time.time - _joltedAt) / JoltTime;
         if (jolt > 0f) transform.localPosition += transform.localRotation * Vector3.right * ((int)(Time.time * 30f) % 2 == 0 ? JoltSize : -JoltSize) * (jolt * _joltSize) / transform.parent.lossyScale.x;
+        float pop = (Time.unscaledTime - _poppedAt) / _popTime;
+        if (pop < 1f) transform.localPosition += Vector3.up * (_popHeight * Mathf.Sin(pop * Mathf.PI) / transform.parent.lossyScale.y);
         if (_brain == null || _brain.Air <= 0f) return;
         // A leap is on top of everything else, and comes down exactly when the brain says so.
         transform.localPosition = new Vector3(transform.localPosition.x, (_look != null && _look.LeansFromFeet ? transform.localPosition.y : _basePosition.y) + _brain.Air / transform.parent.lossyScale.y, transform.localPosition.z);

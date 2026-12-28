@@ -33,6 +33,38 @@ public class CrimsonBloom : MonoBehaviour
     [SerializeField] private Vector3 holdOffset = new Vector3(0f, 0.2f, 0f);
     [Tooltip("How far the staff is turned towards upright while held there, in degrees.")]
     [SerializeField] private float holdTilt = 6f;
+    public enum DarkTouch { Rings, Veins, BallLight }
+    [Tooltip("What's drawn on the dark level: faint rings sweeping in; veins shooting out from your feet across the floor and up the walls (tried 2026-12-28, felt wrong for a ball); or the ball as the room's only light, leaving an afterglow where it's been, with motes hanging in the air that it sweeps up (Alex, 2026-12-28).")]
+    [SerializeField] private DarkTouch darkTouch = DarkTouch.BallLight;
+    [Header("Ball light")]
+    [Tooltip("How far the ball's light reaches (m), and the gem's while it gathers.")]
+    [SerializeField] private float ballLight = 9f;
+    [SerializeField] private float gemLight = 4f;
+    [Tooltip("The afterglow where it has been: how far each bit reaches (m), how long it lasts (real seconds), and how far apart the bits are along the path (m).")]
+    [SerializeField] private float glowReach = 3f;
+    [SerializeField] private float glowLife = 1.8f;
+    [SerializeField] private float glowStep = 0.9f;
+    [Tooltip("Burns the ball leaves along the floor under its path, and up walls it passes close to (Alex, 2026-12-28): its web, there until the release. How wide (m).")]
+    [SerializeField] private bool burns = true;
+    [SerializeField] private float burnWidth = 0.35f;
+    public enum FloorTouch { None, Boil, Haze, Seams }
+    [Tooltip("What's on the floor while it's dark (Alex, 2026-12-28, trying them; F cycles them in play mode): bubbles swelling and popping (too busy), a faint crimson haze drifting, or the tiles' light lines glowing crimson in a slow pulse. All brighter near the ball.")]
+    [SerializeField] private FloorTouch floorTouch = FloorTouch.Haze;
+    [Tooltip("Motes hanging in the slowed air all over the room, swept up by the ball as it passes, falling at the release.")]
+    [SerializeField] private int hangMotes = 160;
+    [SerializeField] private float hangReach = 14f;
+    [Tooltip("How close the ball has to pass to sweep a mote up (m), and how hard it flings it along.")]
+    [SerializeField] private float sweepReach = 1.8f;
+    [SerializeField] private float sweepPush = 7f;
+    [Header("Zigzag")]
+    [Tooltip("Where it swings out to first, from the eye (right, up, forward), so the run is seen from the side.")]
+    [SerializeField] private Vector3 launchOut = new Vector3(5f, 1.5f, 7f);
+    [Tooltip("At the end of each pass it carries on this far past the last enemy (m), then loops round in a half circle this wide across (m) to come back.")]
+    [SerializeField] private float overshoot = 1.5f;
+    [SerializeField] private float loopWidth = 5f;
+    [Tooltip("Seconds for the veins to shoot out to their full reach (m).")]
+    [SerializeField] private float veinGrowTime = 0.6f;
+    [SerializeField] private float veinReach = 30f;
     [Tooltip("The faint rings that sweep in across the dark level.")]
     [SerializeField] private Color ringColor = new Color32(70, 8, 6, 255);
     [SerializeField] private Color lightColor = new Color32(255, 150, 128, 255);
@@ -58,10 +90,28 @@ public class CrimsonBloom : MonoBehaviour
 
     [Header("3. Run")]
     [Tooltip("How fast the blob goes, in meters per real second (the world around it is slowed).")]
-    [SerializeField] private float runSpeed = 45f;
-    [SerializeField] private float aimedDamage = 250f;
-    [SerializeField] private float damage = 150f;
-    [SerializeField] private float force = 700f;
+    [SerializeField] private float passSpeed = 70f;
+    [Tooltip("Hits it makes, going back and forth: Hits Per Enemy for each enemy in view, but no more than Max Hits in all, and never fewer than Least Hits Each for each.")]
+    [SerializeField] private int hitsPerEnemy = 3;
+    [SerializeField] private int maxHits = 20;
+    [SerializeField] private int leastHitsEach = 2;
+    [Tooltip("Damage per hit, and extra the first time it hits the one you aimed at. Nobody dies during the run (Alex, 2026-12-28): each hit only staggers and pushes (Hit Force), so it can be hit again on every pass, and all the damage lands at once at the release, thrown with Release Force.")]
+    [SerializeField] private float hitDamage = 60f;
+    [SerializeField] private float hitForce = 250f;
+    [SerializeField] private float aimedBonus = 100f;
+    [SerializeField] private float releaseForce = 700f;
+    [Tooltip("Each hit during the run, in real time so it isn't lost in the slow motion: the staff's hit made this much bigger, and a burst of motes (a ring flung out across the view and sparks all ways).")]
+    [SerializeField] private float hitScale = 1.8f;
+    [SerializeField] private int hitRing = 12;
+    [SerializeField] private int hitSparks = 22;
+    [Tooltip("Each hit pops the enemy up this far (m) and tips it this many degrees to one side, and back, over this long (real seconds).")]
+    [SerializeField] private float hitPop = 0.35f;
+    [SerializeField] private float hitTip = 14f;
+    [SerializeField] private float hitPopTime = 0.3f;
+    [Tooltip("How far in front of the enemy (towards the camera) its hit is drawn, so the sprite doesn't hide it.")]
+    [SerializeField] private float frontPull = 0.6f;
+    [Tooltip("How far either side of the enemy's sprite the ball goes in and comes out (m), alternating front-to-back and back-to-front.")]
+    [SerializeField] private float stitchDepth = 0.8f;
     [Tooltip("A trail pixel every this many meters.")]
     [SerializeField] private float trailStep = 0.18f;
     [Tooltip("Draws the trail's solid core in world pixels, like the storm staff's lightning (Electric material).")]
@@ -89,16 +139,31 @@ public class CrimsonBloom : MonoBehaviour
     [SerializeField] private LayerMask surfaces = (1 << 0) | (1 << 3);
 
     private enum Beat { Idle, Gather, Mark, Run, Release }
-    private enum Kind { Gather, Mark, Trail, Spark }
+    private enum Kind { Gather, Mark, Trail, Spark, Hang }
 
     private class Dot
     {
         public Transform t; public SpriteRenderer r; public Kind kind;
-        public Vector3 from, side, v; public float age, life, turn, pixels; public Enemy enemy;
+        public Vector3 from, side, v; public float age, life, turn, pixels, delay; public bool swept, world; public Enemy enemy;
     }
 
     private static readonly int DarkId = Shader.PropertyToID("_CrimsonDark"), AtId = Shader.PropertyToID("_CrimsonAt"),
-        RingId = Shader.PropertyToID("_CrimsonRing");
+        RingId = Shader.PropertyToID("_CrimsonRing"), StyleId = Shader.PropertyToID("_DarkStyle"),
+        VeinsId = Shader.PropertyToID("_CrimsonVeins"), LightId = Shader.PropertyToID("_CrimsonLight"),
+        MidId = Shader.PropertyToID("_CrimsonMid"), DeepId = Shader.PropertyToID("_CrimsonDeep");
+    private Vector3 _veinsFrom;
+    private static readonly int BallId = Shader.PropertyToID("_CrimsonBall"), GlowId = Shader.PropertyToID("_CrimsonGlow"),
+        GlowShapeId = Shader.PropertyToID("_CrimsonGlowShape");
+    private readonly Vector4[] _glow = new Vector4[32];
+    private static readonly int BurnId = Shader.PropertyToID("_CrimsonBurn"), BurnShapeId = Shader.PropertyToID("_CrimsonBurnShape");
+    private readonly Vector4[] _burnArray = new Vector4[80];
+    private readonly List<Vector4> _burn = new List<Vector4>();   // where the ball turned, and when
+    private int _glowNext;
+    private float _sinceGlow;
+    // The ball's way through: points it swings out to (target -1), enemies (their index in _targets), or where you
+    // aimed when there's nobody (-2).
+    private readonly List<(Vector3 point, int target)> _route = new List<(Vector3, int)>();
+    private float _castAge;
     private float _sparkDue;
     private readonly List<Vector4> _path = new List<Vector4>();   // where the ball has been, and when (real seconds)
     private readonly HashSet<Vector3Int> _front = new HashSet<Vector3Int>(), _back = new HashSet<Vector3Int>();
@@ -113,6 +178,11 @@ public class CrimsonBloom : MonoBehaviour
     private readonly List<Dot> _dots = new List<Dot>();
     private readonly List<Enemy> _targets = new List<Enemy>();
     private Enemy _aimed;
+    // Damage held for the release, and which way each was last hit.
+    private readonly Dictionary<Enemy, (float damage, Vector3 way)> _owed = new Dictionary<Enemy, (float, Vector3)>();
+    private bool _aimedHit;
+    private int _stitchStage;
+    private float _stitchSign = 1f;
     private Vector3 _aimEnd;
     private Transform _blob;
     private int _next;
@@ -130,6 +200,10 @@ public class CrimsonBloom : MonoBehaviour
 
     private void Update()
     {
+#if UNITY_EDITOR
+        var kb = Keyboard.current;
+        if (kb != null && kb.fKey.wasPressedThisFrame) { floorTouch = (FloorTouch)(((int)floorTouch + 1) % 4); Debug.Log("Crimson Bloom floor: " + floorTouch); }
+#endif
         if (_special == null)
         {
             var input = FindFirstObjectByType<PlayerInput>();
@@ -156,11 +230,24 @@ public class CrimsonBloom : MonoBehaviour
         _weapon.StartCoroutine(_weapon.RaiseRoutine(holdOffset, 0.18f, gatherTime + markTime, 0.35f, holdTilt));
         SpecialCast.ClearShots();
         Shader.SetGlobalColor(RingId, ringColor);
+        Shader.SetGlobalFloat(StyleId, darkTouch == DarkTouch.BallLight ? 3f : darkTouch == DarkTouch.Veins ? 2f : 0f);
+        for (int i = 0; i < _glow.Length; i++) _glow[i] = new Vector4(0f, 0f, 0f, -1000f);
+        _glowNext = 0;
+        Shader.SetGlobalVectorArray(GlowId, _glow);
+        Shader.SetGlobalVector(GlowShapeId, new Vector4(glowReach, glowLife, 0f, 0f));
+        Shader.SetGlobalVector(LightId, ForShader(lightColor));
+        Shader.SetGlobalVector(MidId, ForShader(midColor));
+        Shader.SetGlobalVector(DeepId, ForShader(darkColor));
+        Vector3 eye = _weapon.Eye.position;
+        _veinsFrom = Physics.Raycast(eye, Vector3.down, out RaycastHit ground, 4f, surfaces, QueryTriggerInteraction.Ignore) ? ground.point : eye - Vector3.up * 1.6f;
+        _castAge = 0f;
+        Shader.SetGlobalVector(VeinsId, new Vector4(_veinsFrom.x, _veinsFrom.y, _veinsFrom.z, 0f));
         ScreenShake.Add(castShake);
         SlowMotion.Play(slowScale, 30f, slowEase);   // held until the release lets it go
         _beat = Beat.Gather;
         _beatAge = 0f;
         for (int i = 0; i < gatherMotes; i++) AddGatherMote();
+        if (darkTouch == DarkTouch.BallLight) for (int i = 0; i < hangMotes; i++) AddHangMote();
         return true;
     }
 
@@ -184,6 +271,17 @@ public class CrimsonBloom : MonoBehaviour
         SpecialCast.Guard(0.4f);   // no enemy shot gets through while it plays, nor just after
         Vector3 me = _weapon.Eye.position;
         Shader.SetGlobalVector(AtId, new Vector4(me.x, me.y, me.z, Time.unscaledTime));
+        _castAge += dt;
+        float grown = Mathf.Clamp01(_castAge / Mathf.Max(veinGrowTime, 0.01f));
+        // Shooting out fast and slowing as they reach; once out, the reach goes negative so the shader draws no bright head.
+        Shader.SetGlobalVector(VeinsId, new Vector4(_veinsFrom.x, _veinsFrom.y, _veinsFrom.z, grown < 1f ? veinReach * (1f - (1f - grown) * (1f - grown)) : -veinReach));
+        // The ball light: the gem while it gathers, brightening; the ball while it runs; fading at the release.
+        Vector3 lightAt = _blob != null ? _blob.position : Gem;
+        float reach = _beat == Beat.Run ? ballLight
+            : _beat == Beat.Release ? ballLight * (1f - Mathf.Clamp01(_beatAge / releaseTime))
+            : gemLight * Mathf.Clamp01(_castAge / Mathf.Max(gatherTime, 0.01f));
+        Shader.SetGlobalVector(BallId, new Vector4(lightAt.x, lightAt.y, lightAt.z, reach));
+        SendBurns();
         switch (_beat)
         {
             case Beat.Gather:
@@ -220,6 +318,8 @@ public class CrimsonBloom : MonoBehaviour
         _targets.Clear();
         Transform eye = _weapon.Eye;
         _aimed = null;
+        _aimedHit = false;
+        _owed.Clear();
         _aimEnd = eye.position + eye.forward * range;
         if (Physics.SphereCast(eye.position, aimRadius, eye.forward, out RaycastHit hit, range, _weapon.HittableMask, QueryTriggerInteraction.Ignore))
         {
@@ -274,23 +374,99 @@ public class CrimsonBloom : MonoBehaviour
         _path.Add(new Vector4(go.transform.position.x, go.transform.position.y, go.transform.position.z, Time.unscaledTime));
         _next = 0;
         _sinceTrail = 0f;
+        _sinceGlow = 0f;
+        _stitchStage = 0;
+        _stitchSign = 1f;
+        _burn.Clear();   // the burns start where it first swings out to, not at your feet
+        PlanRoute(go.transform.position);
+    }
+
+    // Back and forth (Alex, 2026-12-28): it runs through everyone nearest to nearest, overshoots past the last, swings
+    // round wide and comes back through in reverse, again and again, until it has made its hits: hitsPerEnemy for each
+    // enemy, but no more than maxHits in all (and never fewer than leastHitsEach each). One enemy gets passed through
+    // hitsPerEnemy times; a crowd shares maxHits. First it swings out to the side, so the run is seen across the
+    // screen rather than from behind. Turns stop short of walls.
+    private void PlanRoute(Vector3 start)
+    {
+        _route.Clear();
+        Transform eye = _weapon.Eye;
+        Vector3 flat = Vector3.ProjectOnPlane(eye.forward, Vector3.up).normalized;
+        Vector3 right = Vector3.Cross(Vector3.up, flat);
+        Vector3 prev = Clear(start, eye.position + right * launchOut.x + Vector3.up * launchOut.y + flat * launchOut.z);
+        _route.Add((prev, -1));
+        if (_targets.Count == 0) { _route.Add((_aimEnd, -2)); return; }
+
+        int hits = Mathf.Max(leastHitsEach * _targets.Count, Mathf.Min(maxHits, hitsPerEnemy * _targets.Count));
+        Vector3 lastWay = flat;
+        float sign = 1f;
+        bool forward = true;
+        while (hits > 0)
+        {
+            for (int n = 0; n < _targets.Count && hits > 0; n++, hits--)
+            {
+                int i = forward ? n : _targets.Count - 1 - n;
+                Vector3 body = BodyOf(_targets[i]);
+                if ((body - prev).sqrMagnitude > 0.01f) lastWay = (body - prev).normalized;
+                _route.Add((body, i));
+                prev = body;
+            }
+            if (hits <= 0) break;
+            // Carry on past and loop round in a half circle, alternating sides, to come back through.
+            Vector3 flatWay = Vector3.ProjectOnPlane(lastWay, Vector3.up).normalized;
+            if (flatWay.sqrMagnitude < 0.5f) flatWay = flat;
+            Vector3 across = Vector3.Cross(Vector3.up, flatWay) * sign;
+            Vector3 past = Clear(prev, prev + flatWay * overshoot);
+            _route.Add((past, -1));
+            float r = loopWidth * 0.5f, lift = Random.Range(0f, 0.8f);
+            Vector3 centre = past + across * r;
+            Vector3 at = past;
+            for (int k = 1; k <= 8; k++)
+            {
+                float a = k / 8f * Mathf.PI;
+                Vector3 p = centre + (-across * Mathf.Cos(a) + flatWay * Mathf.Sin(a)) * r + Vector3.up * (lift * Mathf.Sin(a));
+                at = Clear(at, p);
+                _route.Add((at, -1));
+            }
+            prev = at;
+            sign = -sign;
+            forward = !forward;
+        }
+    }
+
+    // As far towards a point as it can go without passing into a wall, kept off it.
+    private Vector3 Clear(Vector3 from, Vector3 to)
+    {
+        Vector3 way = to - from;
+        if (Physics.Raycast(from, way, out RaycastHit hit, way.magnitude + 0.6f, surfaces, QueryTriggerInteraction.Ignore))
+            return from + way.normalized * Mathf.Max(0f, hit.distance - 0.6f);
+        return to;
     }
 
     private void Run(float dt)
     {
         if (_blob == null) { Next(Beat.Release); return; }
         // Skip anyone who died some other way before it got there.
-        while (_next < _targets.Count && (_targets[_next] == null || _targets[_next].IsDead)) _next++;
-        bool last = _next >= _targets.Count;
-        Vector3 to = last ? _aimEnd : BodyOf(_targets[_next]);
-        if (last && _targets.Count > 0) { Release(); return; }   // done: everyone's been hit
+        while (_next < _route.Count && _route[_next].target >= 0 && (_targets[_route[_next].target] == null || _targets[_route[_next].target].IsDead)) { _next++; _stitchStage = 0; }
+        if (_next >= _route.Count) { Release(); return; }   // done: everyone's been hit
+        var stop = _route[_next];
+        Vector3 to = stop.point;
+        Vector3 body = Vector3.zero;
+        if (stop.target >= 0)
+        {
+            // Stitching through: in on one side of the sprite and out the other, front to back one pass and back to
+            // front the next, so the trail reads as going through them.
+            body = BodyOf(_targets[stop.target]);
+            to = body + CameraSide(body) * (_stitchSign * stitchDepth * (_stitchStage == 0 ? 1f : -1f));
+        }
         Vector3 at = _blob.position;
-        float step = runSpeed * dt;
+        float step = passSpeed * dt;
         Vector3 way = to - at;
         Vector3 moved = way.magnitude <= step ? to : at + way.normalized * step;
         TrailAlong(at, moved);
         _blob.position = moved;
         _path.Add(new Vector4(moved.x, moved.y, moved.z, Time.unscaledTime));
+        _sinceGlow += Vector3.Distance(at, moved);
+        if (_sinceGlow >= glowStep || moved == to) { _sinceGlow = 0f; AddGlow(moved); }
         // Sparks thrown off it as it tears through, left behind to fall.
         _sparkDue += dt * sparksPerSecond;
         while (_sparkDue >= 1f)
@@ -303,9 +479,44 @@ public class CrimsonBloom : MonoBehaviour
         }
         if (way.sqrMagnitude > 0.0001f) _blob.rotation = Quaternion.LookRotation(way);
         if (moved != to) return;
-        if (last) { Hit(null, to, way); Release(); return; }   // nobody to hunt: it lands where you aimed
-        Hit(_targets[_next], to, way);
+        _burn.Add(new Vector4(moved.x, moved.y, moved.z, Time.unscaledTime));
+        if (stop.target == -2) { Hit(null, to, way); Release(); return; }   // nobody to hunt: it lands where you aimed
+        if (stop.target >= 0)
+        {
+            if (_stitchStage == 0) { _stitchStage = 1; Hit(_targets[stop.target], body, way); return; }   // in: on through to the other side
+            _stitchStage = 0;
+            _stitchSign = -_stitchSign;
+        }
         _next++;
+    }
+
+    private static Vector3 CameraSide(Vector3 at)
+    {
+        Camera cam = Camera.main;
+        Vector3 toCam = cam != null ? cam.transform.position - at : Vector3.back;
+        return toCam.sqrMagnitude > 0.0001f ? toCam.normalized : Vector3.back;
+    }
+
+    // The burns so far, the ball's own place the last of them; white at the release, and none before the run.
+    private void SendBurns()
+    {
+        int n = 0;
+        if (burns && darkTouch == DarkTouch.BallLight && _beat != Beat.Gather && _beat != Beat.Mark && _burn.Count > 0)
+        {
+            int start = Mathf.Max(0, _burn.Count - (_burnArray.Length - 1));
+            for (int i = start; i < _burn.Count; i++) _burnArray[n++] = _burn[i];
+            if (_blob != null) _burnArray[n++] = new Vector4(_blob.position.x, _blob.position.y, _blob.position.z, Time.unscaledTime);
+        }
+        bool flash = _beat == Beat.Release && _beatAge < flashTime * 2f;
+        Shader.SetGlobalVectorArray(BurnId, _burnArray);
+        Shader.SetGlobalVector(BurnShapeId, new Vector4(n, burnWidth, flash ? 1f : 0f, darkTouch == DarkTouch.BallLight ? (float)floorTouch : 0f));
+    }
+
+    private void AddGlow(Vector3 at)
+    {
+        _glow[_glowNext] = new Vector4(at.x, at.y, at.z, Time.unscaledTime);
+        _glowNext = (_glowNext + 1) % _glow.Length;
+        Shader.SetGlobalVectorArray(GlowId, _glow);
     }
 
     private void TrailAlong(Vector3 a, Vector3 b)
@@ -335,18 +546,91 @@ public class CrimsonBloom : MonoBehaviour
     private void Hit(Enemy enemy, Vector3 at, Vector3 way)
     {
         Vector3 dir = way.sqrMagnitude > 0.0001f ? way.normalized : _weapon.Eye.forward;
-        if (enemy != null && !enemy.IsDead) enemy.TakeDamage(enemy == _aimed ? aimedDamage : damage, at, dir, force);
-        if (hitPrefab != null) Instantiate(hitPrefab, at, Quaternion.LookRotation(dir));
+        if (enemy != null && !enemy.IsDead)
+        {
+            bool bonus = enemy == _aimed && !_aimedHit;
+            if (bonus) _aimedHit = true;
+            _owed.TryGetValue(enemy, out var owed);
+            _owed[enemy] = (owed.damage + hitDamage + (bonus ? aimedBonus : 0f), dir);
+            enemy.TakeDamage(0f, at, dir, hitForce);   // staggered and pushed, not yet hurt
+            enemy.Wince(2f);
+            enemy.HitPop(hitPop, (Random.value < 0.5f ? -1f : 1f) * Random.Range(hitTip * 0.6f, hitTip), hitPopTime);
+        }
+        // On the camera's side of the sprite, so it shows on top of the enemy rather than behind it; a few sparks
+        // out the back too.
+        Vector3 front = enemy != null ? at + CameraSide(at) * frontPull : at;
+        if (hitPrefab != null)
+        {
+            var h = Instantiate(hitPrefab, front, Quaternion.LookRotation(dir));
+            h.transform.localScale *= hitScale;
+            foreach (var s in h.GetComponentsInChildren<OrbShatter>()) s.RealTime = true;
+        }
+        Pop(front, dir);
+        if (enemy != null)
+            for (int i = 0; i < hitSparks / 3; i++)
+            {
+                var d = AddDot(Kind.Spark, at - CameraSide(at) * frontPull, Random.value < 0.5f ? lightColor : midColor, Random.Range(2, 5));
+                d.life = Random.Range(0.3f, 0.6f);
+                d.world = true;
+                d.v = Random.onUnitSphere * Random.Range(3f, 7f) + dir * Random.Range(2f, 5f);
+            }
         ScreenShake.Add(hitShake);
         foreach (var d in _dots) if (d.kind == Kind.Mark && d.enemy == enemy) d.life = 0f;
     }
 
+    // A hit you can't miss: a white flash, a ring of motes flung out across the view, and sparks every way, more
+    // of them carried on the way the ball was going. All in real time.
+    private void Pop(Vector3 at, Vector3 dir)
+    {
+        Camera cam = Camera.main;
+        Vector3 right = cam != null ? cam.transform.right : Vector3.right, up = cam != null ? cam.transform.up : Vector3.up;
+        var flash = AddDot(Kind.Spark, at, Color.white, 18f);
+        flash.life = 0.08f;
+        flash.world = true;
+        float turn = Random.value * Mathf.PI * 2f;
+        for (int i = 0; i < hitRing; i++)
+        {
+            float a = turn + i * Mathf.PI * 2f / hitRing;
+            var d = AddDot(Kind.Spark, at, i % 3 == 0 ? Color.white : lightColor, 3f);
+            d.life = Random.Range(0.16f, 0.24f);
+            d.world = true;
+            d.v = (right * Mathf.Cos(a) + up * Mathf.Sin(a)) * Random.Range(9f, 12f);
+        }
+        for (int i = 0; i < hitSparks; i++)
+        {
+            float roll = Random.value;
+            var d = AddDot(Kind.Spark, at, roll < 0.25f ? Color.white : roll < 0.65f ? lightColor : midColor, Random.Range(2, 6));
+            d.life = Random.Range(0.3f, 0.7f);
+            d.world = true;
+            d.v = Random.onUnitSphere * Random.Range(3f, 8f) + dir * Random.Range(2f, 6f) + Vector3.up * 1.5f;
+        }
+    }
+
+    // Everything it owes, all at once.
+    private void PayOut()
+    {
+        var owed = new List<KeyValuePair<Enemy, (float damage, Vector3 way)>>(_owed);
+        _owed.Clear();
+        foreach (var o in owed)
+            if (o.Key != null && !o.Key.IsDead) o.Key.TakeDamage(o.Value.damage, BodyOf(o.Key), o.Value.way, releaseForce);
+    }
+
     private void Release()
     {
+        PayOut();
         if (_blob != null) { Instantiate(hitPrefab, _blob.position, _blob.rotation); Destroy(_blob.gameObject); }
         _blob = null;
         foreach (var d in _dots) if (d.kind == Kind.Trail) d.r.color = Color.white;
         foreach (var d in _dots) if (d.kind == Kind.Mark) d.life = 0f;
+        foreach (var d in _dots)
+            if (d.kind == Kind.Hang)
+            {
+                // Let go: they fall, cool and go out.
+                d.kind = Kind.Spark;
+                d.age = 0f;
+                d.life = Random.Range(0.4f, 1.1f);
+                d.v *= 0.5f;
+            }
         ScreenShake.Add(releaseShake);
         SlowMotion.Play(slowScale, 0f, slowEase);   // let go: ease back to full speed
         if (_life != null) _life.HideMotes = false;
@@ -354,10 +638,16 @@ public class CrimsonBloom : MonoBehaviour
         Next(Beat.Release);
     }
 
+    private static Vector4 ForShader(Color c) => QualitySettings.activeColorSpace == ColorSpace.Linear ? c.linear : c;
+
     private void Finish(bool cut)
     {
         Shader.SetGlobalFloat(DarkId, 0f);
+        Shader.SetGlobalFloat(StyleId, 0f);
+        _burn.Clear();
+        Shader.SetGlobalVector(BurnShapeId, Vector4.zero);
         if (_life != null) { _life.Surge = 0f; _life.HideMotes = false; _life.Intake = 0f; }
+        PayOut();   // cut short: what it hit still gets hurt
         if (cut)
         {
             if (_blob != null) Destroy(_blob.gameObject);
@@ -433,6 +723,24 @@ public class CrimsonBloom : MonoBehaviour
         d.life = gatherTime * Random.Range(0.55f, 1f);   // they arrive at different times, the last as the gather ends
     }
 
+    // A mote hanging in the slowed air somewhere in the room, appearing as the gather goes on.
+    private void AddHangMote()
+    {
+        Transform eye = _weapon.Eye;
+        Vector3 way = Random.onUnitSphere;
+        way.y *= 0.35f;
+        way.Normalize();
+        float far = Random.Range(1.5f, hangReach);
+        if (Physics.Raycast(eye.position, way, out RaycastHit h, far, surfaces, QueryTriggerInteraction.Ignore)) far = h.distance * Random.Range(0.3f, 0.9f);
+        Vector3 at = eye.position + way * far;
+        at.y = Mathf.Clamp(at.y, _veinsFrom.y + 0.2f, _veinsFrom.y + 3.2f);
+        var d = AddDot(Kind.Hang, at, darkColor, Random.value < 0.3f ? 2f : 1f);
+        d.from = at;
+        d.delay = Random.Range(0f, gatherTime);
+        d.turn = Random.value * 10f;
+        Size(d, Camera.main);
+    }
+
     private Dot AddDot(Kind kind, Vector3 at, Color color, float pixels)
     {
         if (_pixel == null)
@@ -497,6 +805,28 @@ public class CrimsonBloom : MonoBehaviour
                     d.t.position = BodyOf(d.enemy) + (right * Mathf.Cos(a) + Vector3.up * Mathf.Sin(a) * 0.45f) * markRadius
                                    + (cam != null ? -cam.transform.forward * Mathf.Sin(a) * 0.3f : Vector3.zero);
                     break;
+                case Kind.Hang:
+                {
+                    // Drifting a little; once the ball has passed close, flung along its way and swirling, slowing.
+                    d.turn += dt;
+                    if (_blob != null)
+                    {
+                        Vector3 off = d.t.position - _blob.position;
+                        float near = off.magnitude;
+                        if (!d.swept && near < sweepReach)
+                        {
+                            d.swept = true;
+                            Vector3 along = _path.Count > 1 ? ((Vector3)_path[_path.Count - 1] - (Vector3)_path[_path.Count - 2]).normalized : Vector3.zero;
+                            d.v = along * sweepPush * Random.Range(0.5f, 1f) + off.normalized * Random.Range(1f, 3f);
+                        }
+                        // Lit by the ball as it nears.
+                        d.r.color = near < ballLight * 0.3f ? lightColor : near < ballLight * 0.6f ? midColor : darkColor;
+                    }
+                    d.v *= Mathf.Exp(-1.5f * dt);
+                    d.from += d.v * dt;
+                    d.t.position = d.from + new Vector3(Mathf.Sin(d.turn * 0.7f), Mathf.Sin(d.turn * 0.9f + 1f), Mathf.Cos(d.turn * 0.6f)) * 0.08f;
+                    break;
+                }
                 case Kind.Spark:
                 {
                     d.v += Vector3.down * 3f * dt;
@@ -515,7 +845,9 @@ public class CrimsonBloom : MonoBehaviour
     private void Size(Dot d, Camera cam)
     {
         float far = cam != null ? Mathf.Max(0.3f, Vector3.Distance(cam.transform.position, d.t.position)) : pixelDistance;
-        float shrink = d.kind == Kind.Gather ? 1f - Mathf.Pow(Mathf.Clamp01(d.age / d.life), 3f) : 1f;
+        if (d.world) far = Mathf.Min(far, pixelDistance);   // the same size on screen up close, its own size in the world further off
+        float shrink = d.kind == Kind.Gather ? 1f - Mathf.Pow(Mathf.Clamp01(d.age / d.life), 3f)
+            : d.kind == Kind.Hang ? Mathf.Clamp01((d.age - d.delay) / 0.15f) : 1f;
         d.t.localScale = Vector3.one * (pixel * d.pixels * far / pixelDistance * shrink);
         if (cam != null) d.t.rotation = cam.transform.rotation;
     }

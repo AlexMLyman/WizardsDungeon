@@ -76,8 +76,9 @@ half3 PoisonField(half3 color, float3 ws, float3 n)
         amount = strength * (lick * 1.2 - 0.1) * saturate(1.0 - up / max(_PoisonShape.w, 0.1)) * (1.1 - t * 0.6);
     }
 
-    // The rim, ragged.
-    if (t > 0.9 && PushNoise(float2(atan2(off.z, off.x) * 6.0 + time * 0.5, _PoisonShape.y * 0.1)) > 0.45) amount = max(amount, strength * 0.5);
+    // The rim, ragged, and on walls thinning with height like the haze.
+    float rise = floorish ? 1 : saturate(1.0 - up / max(_PoisonShape.w, 0.1));
+    if (t > 0.9 && PushNoise(float2(atan2(off.z, off.x) * 6.0 + time * 0.5, _PoisonShape.y * 0.1)) > 0.45) amount = max(amount, strength * 0.5 * rise * rise);
 
     if (amount <= Bayer4(grid)) return color;
     return amount > 0.85 ? _PoisonLight.rgb : amount > 0.45 ? _PoisonMid.rgb : _PoisonDark.rgb;

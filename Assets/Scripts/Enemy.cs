@@ -145,6 +145,14 @@ public class Enemy : MonoBehaviour, IDamageable
         if (!_isDead && _squashHop != null && _squashHop.enabled) _squashHop.Jolt(size);
     }
 
+    /// <summary>Pops its sprite up and tips it sideways, in real seconds: a hit you can see even in slow motion (CrimsonBloom).</summary>
+    public void HitPop(float height, float roll, float time)
+    {
+        if (_isDead) return;
+        if (_squashHop != null && _squashHop.enabled) _squashHop.Pop(height, time);
+        if (_billboard != null) _billboard.Tip(roll, time);
+    }
+
     /// <summary>Slows it to this share of its speed for a while (EnemyBrain.Slow).</summary>
     public void Slow(float factor, float duration)
     {

@@ -27,6 +27,10 @@ half3 FireField(half3 color, float3 ws, float3 n)
     float t = d / reach;
     float strength = _FireShape.x;
     float seed = _FireShape.z;
+    // On walls it all thins with height, rim and whoosh included, as the frost does: it's where things burned,
+    // not a sphere.
+    float rise = 1;
+    if (!floorish) rise = saturate(1.1 - (ws.y - (_FireAt.y - 0.3)) / 1.6);
     float amount;
     if (floorish)
     {
@@ -38,20 +42,19 @@ half3 FireField(half3 color, float3 ws, float3 n)
     else
     {
         // Tongues licking up the wall: noise rising over time, fading out with height above the middle.
-        float up = ws.y - (_FireAt.y - 0.3);
         float lick = PushNoise(float2(grid.x * 0.55, grid.y * 0.3 - seed * 0.9));
-        amount = strength * (lick * 1.4 - 0.25) * saturate(1.1 - up / 1.6) * (1.1 - t * 0.5);
+        amount = strength * (lick * 1.4 - 0.25) * rise * (1.1 - t * 0.5);
     }
 
     // The rim, ragged.
-    if (t > 0.92 && PushNoise(float2(dot(off, float3(1, 0.7, 1.3)) * 9 + seed, d)) > 0.35) amount = max(amount, strength * 0.55);
+    if (t > 0.92 && PushNoise(float2(dot(off, float3(1, 0.7, 1.3)) * 9 + seed, d)) > 0.35) amount = max(amount, strength * 0.55 * rise * rise);
 
     // The whoosh as it shatters: a hot band racing out.
     float front = _FireShape.y;
     if (front > 0)
     {
         float k = 1 - (front - d) / _FireShape.w;
-        if (k > 0 && k < 1) amount = max(amount, 1.1 * k);
+        if (k > 0 && k < 1) amount = max(amount, 1.1 * k * rise);
     }
 
     if (amount <= Bayer4(grid)) return color;

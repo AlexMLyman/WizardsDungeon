@@ -58,7 +58,14 @@ If this disagrees with `DESIGN.md` or with Alex, they win. Update **Where things
 - **Always Full Mana** is on in all four scenes and is now the script's default (Alex wanted it for testing). Turn it off when mana should count again; ask first.
 - LevelLook.unity is in this commit with Unity's whole-file reorder from 2026-12-26.
 
-**Next (Alex, 2026-12-27):** first thing, make the crimson staff's special (Crimson Bloom) look cooler: next to Skyfall and the Rune Torrent it doesn't look nearly as good. Then the amulet (shotgun). After all four weapons: a full rework of enemy health and weapon damage, then more enemies.
+**2026-12-28 (committed): Crimson Bloom reworked, and grenade fades.** Every round is in DESIGN.md (Combat, "Crimson Bloom reworked").
+- The run: back and forth through everyone in view (`PlanRoute`): a swing out to the side, then passes nearest to nearest, a 1.5 m overshoot and a half-circle loop 5 m across between passes, 70 m/s. Hits: 3 per enemy, max 20, at least 2 each. **No kills during the run:** hits stagger and push (`TakeDamage(0)`); the damage (60 a hit, +100 on the first hit of the aimed one) is held in `_owed` and paid at the release (`PayOut`, also when cut short). The old Run Speed, Damage, Aimed Damage and Force fields were replaced (their scene values no longer apply).
+- Hits in real time (the special slows the game to 0.15, so game-time effects were swallowed): the staff hit at 1.8x with `OrbShatter.RealTime`, a white flash, ring and sparks pulled 0.6 m to the camera side of the sprite (`frontPull`); far off they keep their world size (`Dot.world`); `Enemy.HitPop` pops and tips the sprite (`EnemySquashHop.Pop`, `Billboard.Tip`, unscaled time; each still the only writer of its transform). The ball stitches through each enemy, 0.8 m in front then behind, alternating (`stitchDepth`).
+- The dark (`darkTouch` BallLight, `_DarkStyle` 3): the ball is the room's only light with an afterglow (`_CrimsonBall`, `_CrimsonGlow[32]`); 160 motes hang in the air and get swept up (Alex likes them a lot); burns along the floor under the path and scorch lines on close walls (`_CrimsonBurn[80]`), flashing white at the release; a faint crimson haze on the floor (`floorTouch` Haze; F cycles None, Boil, Haze, Seams in the Editor) and a fainter one on the ceiling (not yet seen by Alex). Veins (`DarkTouch.Veins`) and rings are kept as options. Colors go to the shader with `ForShader` (linear), or they come out pale.
+- Fire grenade rim and whoosh, and poison rim, fade with height on walls like the ice's (Alex: good).
+- Test GIFs are in `ClaudeNotes/mockups/crimson_bloom/` (about 90 MB, left out of git).
+
+**Next (Alex, 2026-12-28):** the amulet (shotgun). After all four weapons: a full rework of enemy health and weapon damage, then more enemies.
 
 **Damage today (Arena):** crimson staff 15 a click, 5 clicks a second at most (60-75 a second); storm staff about 40 a ball on a direct hit plus 25 to each enemy within 4 m, about one ball a second; book 8 a shot, about 6 a second (about 48 a second), 17 shots a charge. Enemy health: knife goblin and mage 10, club goblin 20, Phantom 30, zombie 35.
 
