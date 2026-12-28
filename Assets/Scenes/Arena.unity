@@ -5761,6 +5761,11 @@ MonoBehaviour:
   recoilAngleZ: 0
   thrustSpeed: 25
   recoverySpeed: 8
+  leanWhileFiring: 0
+  leanAngle: 10
+  leanInSpeed: 18
+  leanOutSpeed: 6
+  leanHold: 0.15
 --- !u!114 &531508593
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -5785,6 +5790,12 @@ MonoBehaviour:
   staticBob: 1
   staticBobSpeed: 2
   staticBobHeight: 0.05
+  floatStyle: 1
+  floatStepAmount: 0.035
+  stringStiffness: 70
+  stringDamping: 7
+  lagPerSpeed: 0.012
+  turnLag: 0.006
 --- !u!43 &534811321
 Mesh:
   m_ObjectHideFlags: 0
@@ -7578,6 +7589,8 @@ GameObject:
   - component: {fileID: 685014769}
   - component: {fileID: 685014767}
   - component: {fileID: 685014766}
+  - component: {fileID: 685014770}
+  - component: {fileID: 685014771}
   m_Layer: 8
   m_Name: Book
   m_TagString: Untagged
@@ -7594,8 +7607,8 @@ Transform:
   m_GameObject: {fileID: 685014763}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0.043619405, w: 0.9990483}
-  m_LocalPosition: {x: 0.1, y: 0.56, z: 0}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
+  m_LocalPosition: {x: 0.1, y: 0.53, z: 0}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 1656653737}
@@ -7619,7 +7632,7 @@ MonoBehaviour:
   weaponTransform: {fileID: 685014764}
   enableWalkBob: 0
   walkBobSpeed: 8
-  walkBobAmount: 0.015
+  walkBobAmount: 0.01
   runBobSpeed: 12
   runBobAmount: 0.035
   sprintSpeedThreshold: 5
@@ -7627,6 +7640,12 @@ MonoBehaviour:
   staticBob: 1
   staticBobSpeed: 2
   staticBobHeight: 0.05
+  floatStyle: 1
+  floatStepAmount: 0.015
+  stringStiffness: 70
+  stringDamping: 7
+  lagPerSpeed: 0.012
+  turnLag: 0.006
 --- !u!114 &685014767
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -7645,6 +7664,11 @@ MonoBehaviour:
   recoilAngleZ: 0
   thrustSpeed: 25
   recoverySpeed: 8
+  leanWhileFiring: 1
+  leanAngle: 20
+  leanInSpeed: 18
+  leanOutSpeed: 6
+  leanHold: 0.15
 --- !u!212 &685014768
 SpriteRenderer:
   serializedVersion: 3
@@ -7717,16 +7741,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: da8a28e80a30c4149bd301923502c2d9, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MachineGun
-  fireRate: 0.1
+  fireRate: 0.15
   weaponRange: 100
-  weaponDamage: 15
-  impactForce: 60
+  weaponDamage: 8
+  impactForce: 90
   isAutomatic: 1
   maxClicksPerSecond: 5
   fireClips: []
   fireAudioSource: {fileID: 0}
   fireAnim: {fileID: 0}
-  projectilePrefab: {fileID: 8482200456049085883, guid: 449f2891f69df6b41a8335a2017b0fec, type: 3}
+  projectilePrefab: {fileID: 8482200456049085883, guid: 8130e211461021342b7adca77c6fce5f, type: 3}
   projectileSpeed: 45
   muzzlePoint: {fileID: 405817813}
   muzzleOffset: {x: 0, y: 0, z: 0.5}
@@ -7758,8 +7782,75 @@ MonoBehaviour:
     m_RotationOrder: 4
   debugShowMuzzleOnScreen: 0
   _playerStats: {fileID: 0}
-  maxContinuousRounds: 30
+  maxContinuousRounds: 17
   reloadDuration: 1.5
+  recharges: 1
+  rechargeDelay: 0.2
+  rechargePerSecond: 20
+  emptyLock: 0.5
+--- !u!114 &685014770
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 685014763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2017338555cea749ba5ef420c788d63, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::BookRunes
+  runes: 10
+  shape: 1
+  center: {x: 0, y: 2}
+  radius: 17
+  orbitFlatness: 0.35
+  spin: 0.12
+  farDim: 0.45
+  stiffness: 45
+  damping: 6
+  resolution: 2
+  bob: 0.8
+  bobTime: 1.6
+  gold: {r: 0.98039216, g: 0.87058824, b: 0.43137255, a: 1}
+  rim: {r: 0.8392157, g: 0.5882353, b: 0.15686275, a: 1}
+  inside: {r: 0.15686275, g: 0.08627451, b: 0.023529412, a: 0.9019608}
+  emptyRim: {r: 0.43137255, g: 0.3137255, b: 0.11764706, a: 0.78431374}
+  glint: {r: 1, g: 1, b: 0.9411765, a: 1}
+  refillFlash: 0.1
+--- !u!114 &685014771
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 685014763}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d97b9eb0b412bd24999965d1d6f7b481, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RuneTorrent
+  cost: 100
+  gatherTime: 0.6
+  wallMarks: 14
+  markReach: 14
+  ringColor: {r: 0.32941177, g: 0.23529412, b: 0.039215688, a: 1}
+  raise: {x: 0, y: 0.12, z: 0}
+  torrentTime: 4
+  rate: 20
+  damage: 25
+  force: 400
+  scale: 2
+  spread: 1.5
+  slowScale: 0.3
+  slowEase: 0.35
+  releaseTime: 0.45
+  castShake: 0.3
+  shotShake: 0.06
+  releaseShake: 1
+  walls:
+    serializedVersion: 2
+    m_Bits: 8
 --- !u!1001 &690844130
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -9816,6 +9907,12 @@ MonoBehaviour:
   staticBob: 0
   staticBobSpeed: 2
   staticBobHeight: 0.05
+  floatStyle: 1
+  floatStepAmount: 0.035
+  stringStiffness: 70
+  stringDamping: 7
+  lagPerSpeed: 0.012
+  turnLag: 0.006
 --- !u!114 &879883120
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -9834,6 +9931,11 @@ MonoBehaviour:
   recoilAngleZ: 0
   thrustSpeed: 30
   recoverySpeed: 15
+  leanWhileFiring: 0
+  leanAngle: 10
+  leanInSpeed: 18
+  leanOutSpeed: 6
+  leanHold: 0.15
 --- !u!1 &881101990
 GameObject:
   m_ObjectHideFlags: 0
@@ -12027,7 +12129,6 @@ MonoBehaviour:
       serializedVersion: 2
       m_Bits: 9
   raise: {x: 0, y: 0.12, z: 0}
-  freeSpecial: 0
 --- !u!4 &1025711026
 Transform:
   m_ObjectHideFlags: 0
@@ -12063,6 +12164,11 @@ MonoBehaviour:
   recoilAngleZ: 0
   thrustSpeed: 25
   recoverySpeed: 6
+  leanWhileFiring: 0
+  leanAngle: 10
+  leanInSpeed: 18
+  leanOutSpeed: 6
+  leanHold: 0.15
 --- !u!114 &1025711028
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -12087,6 +12193,12 @@ MonoBehaviour:
   staticBob: 1
   staticBobSpeed: 2
   staticBobHeight: 0.05
+  floatStyle: 1
+  floatStepAmount: 0.035
+  stringStiffness: 70
+  stringDamping: 7
+  lagPerSpeed: 0.012
+  turnLag: 0.006
 --- !u!1 &1044613482
 GameObject:
   m_ObjectHideFlags: 0
@@ -20143,6 +20255,7 @@ MonoBehaviour:
   maxMana: 100
   manaPerKill: 10
   alwaysFullMana: 1
+  freeSpecials: 0
   onHealthChanged:
     m_PersistentCalls:
       m_Calls:
@@ -24073,6 +24186,11 @@ MonoBehaviour:
   recoilAngleZ: -2
   thrustSpeed: 30
   recoverySpeed: 15
+  leanWhileFiring: 0
+  leanAngle: 10
+  leanInSpeed: 18
+  leanOutSpeed: 6
+  leanHold: 0.15
 --- !u!114 &1902206113
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24097,6 +24215,12 @@ MonoBehaviour:
   staticBob: 0
   staticBobSpeed: 2
   staticBobHeight: 0.05
+  floatStyle: 1
+  floatStepAmount: 0.035
+  stringStiffness: 70
+  stringDamping: 7
+  lagPerSpeed: 0.012
+  turnLag: 0.006
 --- !u!114 &1902206114
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -24152,11 +24276,12 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CrimsonBloom
   cost: 100
-  freeSpecial: 0
   blobPrefab: {fileID: 8482200456049085883, guid: 4f45b9c448563654f80f35372a89842b, type: 3}
   hitPrefab: {fileID: 190153004207578540, guid: 20ec75f797aa4cc4faea65f57b7a5e2b, type: 3}
-  blobScale: 1.4
-  raise: {x: 0, y: 0.12, z: 0}
+  ballScale: 2.4
+  holdOffset: {x: 0, y: 0.2, z: 0}
+  holdTilt: 6
+  ringColor: {r: 0.27450982, g: 0.03137255, b: 0.023529412, a: 1}
   lightColor: {r: 1, g: 0.5882353, b: 0.5019608, a: 1}
   midColor: {r: 1, g: 0.29803923, b: 0.19607843, a: 1}
   darkColor: {r: 0.627451, g: 0.08627451, b: 0.0627451, a: 1}
@@ -24174,6 +24299,11 @@ MonoBehaviour:
   damage: 150
   force: 700
   trailStep: 0.18
+  trailMaterial: {fileID: 0}
+  coreLife: 0.6
+  coreFrom: 6
+  sparksPerSecond: 160
+  sideSparks: 0.3
   flashTime: 0.08
   releaseTime: 0.45
   slowScale: 0.3

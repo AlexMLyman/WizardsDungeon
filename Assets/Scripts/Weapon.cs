@@ -72,6 +72,7 @@ public class Weapon : MonoBehaviour
     /// <summary>For a weapon's special: the player's eye, what shots can hit, and the usual firing kick and sound.</summary>
     public Transform Eye => cameraTransform;
     public LayerMask HittableMask => _hittableMask;
+    public GameObject ShotPrefab => projectilePrefab;
     public void PlayCastEffects() => PlayFireEffects();
     /// <summary>The same without the kick, for while a special is holding the weapon itself.</summary>
     public void PlayCastEffectsNoKick()
@@ -80,6 +81,25 @@ public class Weapon : MonoBehaviour
         fireAnim = null;
         PlayFireEffects();
         fireAnim = anim;
+    }
+
+    /// <summary>
+    /// For a special that fires the weapon's own shot, turned up (the book's Rune Torrent): one shot along
+    /// direction, with its own damage and push, Scale times the size, flying in real time so slow motion doesn't
+    /// hold it back. No kick, no cooldown, nothing spent.
+    /// </summary>
+    public void FireBonus(Vector3 direction, float damage, float force, float scale)
+    {
+        PlayCastEffectsNoKick();
+        Vector3 origin = cameraTransform.position;
+        (Vector3 endPoint, System.Action onArrive) = ResolveHitscan(origin, direction, weaponRange, damage, force);
+        GameObject shot = SpawnTracer(GetMuzzlePosition(), endPoint, onArrive);
+        if (shot == null) return;
+        var proj = shot.GetComponent<Projectile>();
+        if (proj != null) { proj.RealTime = true; proj.GrowTo = scale; }   // grows as it leaves, so it never covers the aim
+        else shot.transform.localScale *= scale;
+        // Its light as bright as the shot's used to be, before ordinary fire was dimmed (RuneHit.NormalLight).
+        foreach (var glow in shot.GetComponentsInChildren<GlowSource>()) glow.Level = 1f / RuneHit.NormalLight;
     }
 
     private float _clickHeldUntil = -1f;
@@ -199,11 +219,12 @@ public class Weapon : MonoBehaviour
 
     // Spawns a tracer from spawnPos to endPoint that calls onArrive when it lands, or - if no
     // projectile prefab is configured - just invokes onArrive immediately as a fallback.
-    protected void SpawnTracer(Vector3 spawnPos, Vector3 endPoint, System.Action onArrive)
+    protected GameObject SpawnTracer(Vector3 spawnPos, Vector3 endPoint, System.Action onArrive)
     {
+        GameObject projObj = null;
         if (projectilePrefab != null)
         {
-            GameObject projObj = Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(endPoint - spawnPos));
+            projObj = Instantiate(projectilePrefab, spawnPos, Quaternion.LookRotation(endPoint - spawnPos));
             Projectile proj = projObj.GetComponent<Projectile>();
             if (proj != null)
             {
@@ -219,6 +240,7 @@ public class Weapon : MonoBehaviour
         {
             onArrive?.Invoke();
         }
+        return projObj;
     }
 
 

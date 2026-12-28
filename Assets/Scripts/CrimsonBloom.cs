@@ -17,8 +17,6 @@ using UnityEngine.InputSystem;
 public class CrimsonBloom : MonoBehaviour
 {
     [SerializeField] private float cost = 100f;
-    [Tooltip("Test switch: the special costs no mana.")]
-    [SerializeField] private bool freeSpecial;
 
     [Header("Look")]
     [Tooltip("The staff's normal shot (Tracer). Its Projectile is taken off; this moves the blob itself.")]
@@ -149,7 +147,7 @@ public class CrimsonBloom : MonoBehaviour
     public bool TryCast()
     {
         if (Busy || _weapon == null || _weapon.Eye == null || blobPrefab == null) return false;
-        if (!freeSpecial && (_weapon._playerStats == null || !_weapon._playerStats.ConsumeMana(cost))) return false;
+        if (_weapon._playerStats == null || !_weapon._playerStats.SpendOnSpecial(cost)) return false;
         if (_material == null)
         {
             var sr = blobPrefab.GetComponentInChildren<SpriteRenderer>();

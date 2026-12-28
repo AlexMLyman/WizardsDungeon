@@ -27,6 +27,20 @@ public class UIWeaponFireAnim : MonoBehaviour
     [Tooltip("How fast the staff smoothly returns to its resting position.")]
     public float recoverySpeed = 8f;
 
+    [Header("Lean While Firing (in place of the kick)")]
+    [Tooltip("For rapid fire (the book, Alex 2026-12-27): no kick per shot. It pitches forward while you're firing and leans back to rest when you stop. A kick replayed ten times a second just rocked back and forth out of time with the shots.")]
+    [SerializeField] private bool leanWhileFiring;
+    [Tooltip("How far it pitches forward while firing, in degrees.")]
+    [SerializeField] private float leanAngle = 10f;
+    [Tooltip("How fast it pitches forward when you start firing.")]
+    [SerializeField] private float leanInSpeed = 18f;
+    [Tooltip("How fast it leans back to rest when you stop.")]
+    [SerializeField] private float leanOutSpeed = 6f;
+    [Tooltip("How long after the last shot it still counts as firing, in seconds: a bit more than the time between shots.")]
+    [SerializeField] private float leanHold = 0.15f;
+    private float _lastShot = -99f;
+    private bool _started;
+
     // Internal state
     private Coroutine _fireCoroutine;
     private Quaternion _defaultRotation;
@@ -37,11 +51,13 @@ public class UIWeaponFireAnim : MonoBehaviour
 
         // Store the initial rotation so we always know where "home" is
         _defaultRotation = weaponTransform.localRotation;
+        _started = true;
     }
 
     public void PlayFireAnimation()
     {
         if (weaponTransform == null) return;
+        if (leanWhileFiring) { _lastShot = Time.time; return; }
 
         // If we are already mid-animation and fire again, stop the current animation 
         // so we can seamlessly start a new one from the current position.
@@ -75,5 +91,19 @@ public class UIWeaponFireAnim : MonoBehaviour
 
         // Clean up: explicitly snap it exactly to the default rotation to prevent micro-drifts
         weaponTransform.localRotation = _defaultRotation;
+    }
+
+    private void Update()
+    {
+        if (!leanWhileFiring || !_started || weaponTransform == null) return;
+        bool firing = Time.time - _lastShot < leanHold;
+        Quaternion target = firing ? _defaultRotation * Quaternion.Euler(leanAngle, 0f, 0f) : _defaultRotation;
+        weaponTransform.localRotation = Quaternion.Slerp(weaponTransform.localRotation, target, Time.deltaTime * (firing ? leanInSpeed : leanOutSpeed));
+    }
+
+    private void OnDisable()
+    {
+        _lastShot = -99f;
+        if (leanWhileFiring && _started && weaponTransform != null) weaponTransform.localRotation = _defaultRotation;
     }
 }

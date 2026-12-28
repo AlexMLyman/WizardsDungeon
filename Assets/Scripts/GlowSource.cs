@@ -100,7 +100,7 @@ public class GlowSource : MonoBehaviour
     {
         foreach (var g in All)
         {
-            if (g._fade <= 0f) continue;
+            if (g == this || g._fade <= 0f) continue;
             float d = (g.FlamePosition - FlamePosition).sqrMagnitude;
             if (d < 1f) g._lightOff = true;
             if (d < 0.1f) g._haloOff = true;
@@ -125,6 +125,7 @@ public class GlowSource : MonoBehaviour
         _age = 0f;
         _hold = 0f;
         _fade = Mathf.Max(0.01f, seconds);
+        ReplaceNearbyImpacts();   // for lights made in code, which had no Fade Time when they appeared
     }
 
     /// <summary>For lights made in code, such as the one over a lava pool.</summary>

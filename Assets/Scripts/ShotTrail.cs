@@ -26,6 +26,9 @@ public class ShotTrail : MonoBehaviour
     [SerializeField] private Color red = new Color32(228, 38, 28, 255);
     [SerializeField] private Color dark = new Color32(160, 22, 16, 255);
 
+    [Tooltip("Optional: a small texture for each pixel in place of a plain square, such as the book's ember (a white dot in a dark ring). Sized by its width in pixels.")]
+    [SerializeField] private Texture2D pixelTexture;
+
     [Header("Landing")]
     [Tooltip("Pixels that carry on into the hit when the shot lands.")]
     [SerializeField, Range(0, 30)] private int carryOn = 8;
@@ -54,7 +57,7 @@ public class ShotTrail : MonoBehaviour
         main.simulationSpace = ParticleSystemSimulationSpace.World;
         main.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y);
         main.startSpeed = new ParticleSystem.MinMaxCurve(0f, drift);
-        main.startSize = new ParticleSystem.MinMaxCurve(pixelSize * 0.8f, pixelSize * 1.3f);
+        main.startSize = pixelTexture != null ? new ParticleSystem.MinMaxCurve(Size) : new ParticleSystem.MinMaxCurve(pixelSize * 0.8f, pixelSize * 1.3f);
         main.gravityModifier = fall;
         main.maxParticles = 300;
         main.playOnAwake = false;
@@ -91,18 +94,30 @@ public class ShotTrail : MonoBehaviour
         col.color = grad;
 
         var size = _ps.sizeOverLifetime;
-        size.enabled = true;
+        size.enabled = pixelTexture == null;   // a textured pixel keeps its size: shrinking would blur its ring
         size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0.5f));
 
         var r = go.GetComponent<ParticleSystemRenderer>();
-        r.sharedMaterial = Material(GetComponentInChildren<SpriteRenderer>());
+        r.sharedMaterial = Material(GetComponentInChildren<SpriteRenderer>(), pixelTexture);
         r.renderMode = ParticleSystemRenderMode.Billboard;
         _ps.Play();
     }
 
     // One shared material for every trail: the tracer's own sprite material, on a plain white pixel.
-    private static Material Material(SpriteRenderer like)
+    private float Size => pixelTexture != null ? pixelSize * pixelTexture.width : pixelSize;
+
+    private static readonly System.Collections.Generic.Dictionary<Texture2D, Material> Textured = new System.Collections.Generic.Dictionary<Texture2D, Material>();
+
+    private static Material Material(SpriteRenderer like, Texture2D texture)
     {
+        if (texture != null)
+        {
+            if (Textured.TryGetValue(texture, out var m) && m != null) return m;
+            m = like != null ? new Material(like.sharedMaterial) : new Material(Shader.Find("Universal Render Pipeline/2D/Sprite-Unlit-Default"));
+            m.mainTexture = texture;
+            Textured[texture] = m;
+            return m;
+        }
         if (_material != null) return _material;
         var white = new Texture2D(1, 1, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };
         white.SetPixel(0, 0, Color.white); white.Apply();
@@ -125,7 +140,7 @@ public class ShotTrail : MonoBehaviour
             p.position = end - dir * Random.Range(0.05f, 0.4f);
             p.velocity = dir * Random.Range(carryOnSpeed.x, carryOnSpeed.y) + Random.insideUnitSphere * drift * 2f;
             p.startLifetime = Random.Range(life.x * 0.5f, life.y * 0.6f);
-            p.startSize = pixelSize * Random.Range(0.8f, 1.3f);
+            p.startSize = pixelTexture != null ? Size : pixelSize * Random.Range(0.8f, 1.3f);
             _ps.Emit(p, 1);
         }
         Destroy(_ps.gameObject, life.y + 0.1f);

@@ -21,6 +21,17 @@ public class Projectile : MonoBehaviour
     private System.Action _onArrive;
     private float _phase;
 
+    /// <summary>Flies in real seconds, so slow motion doesn't hold it back (a special's shots).</summary>
+    public bool RealTime { get; set; }
+
+    /// <summary>
+    /// Grows to this many times its size over its first Grow Over meters (a special's bigger shots), so it doesn't
+    /// fill the screen as it leaves the weapon. 1 for no growing.
+    /// </summary>
+    public float GrowTo { get; set; } = 1f;
+    public float GrowOver { get; set; } = 5f;
+    private Vector3 _baseScale;
+
     /// <summary>Called as it lands, before it's destroyed: where it started and where it landed.</summary>
     public event System.Action<Vector3, Vector3> Arrived;
 
@@ -36,11 +47,12 @@ public class Projectile : MonoBehaviour
         float distance = Vector3.Distance(start, end);
         _duration = distance / speed; // Calculate travel time
         _phase = Random.value;
+        _baseScale = transform.localScale;
     }
 
     private void Update()
     {
-        _timer += Time.deltaTime;
+        _timer += RealTime ? Time.unscaledDeltaTime : Time.deltaTime;
 
         if (_timer >= _duration)
         {
@@ -72,6 +84,8 @@ public class Projectile : MonoBehaviour
                 at += (side * Mathf.Sin(a) + up * Mathf.Cos(a)) * (wobble * Mathf.Sin(progress * Mathf.PI));
             }
             transform.position = at;
+            if (GrowTo != 1f)
+                transform.localScale = _baseScale * Mathf.Lerp(1f, GrowTo, Mathf.Clamp01(Vector3.Distance(_startPos, at) / Mathf.Max(0.01f, GrowOver)));
         }
     }
 }

@@ -2,6 +2,18 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-27: The book
+
+All day on the book. First its bob: the staves bob with your steps, but the book floats, and adding the two together looked awkward, so Claude built a few versions I could flip between with a key while playing. Its lean while firing was also wobbling back and forth on its own, so now it just tips forward while you fire and settles back after. It shoots runes now, not coins, gold for the moment. I tried a dark outline around them so they wouldn't get lost against the walls, and it looked completely out of place, because nothing else in the game has one. Rapid fire turned out to be the whole problem with its look: every trail spark and hit particle was multiplied by ten shots a second, and the runes got lost in their own mess. So everything is toned way down. A hit is a small spark and a couple of broken rune pieces, and on a wall it leaves a flat amber mark that fades. Claude mocked up the rune being written onto the wall stroke by stroke, and it was too fast to read.
+
+The book doesn't overheat, it needs to recharge. It's shown as a ring of little rune coins orbiting the book. Spending them leaves empty coins, and they fill back in faster than they go, even while the book is put away. I picked between a halo, a crown and an orbit. The halo's top runes sat right over what you're aiming at, so it's the orbit, on a little rubber band so it lags behind the book. The coins are drawn at twice the book's resolution and move smoothly, and that looks much better than snapping to pixels.
+
+Then the numbers. Claude added up damage per second and the book was doing about twice what the staff does. I want it to hit, stagger and shove enemies back, and take a few shots to kill anything. So it's slower and weaker per shot, with more push.
+
+The special was the fun part. The other two both find every enemy for you, so this one is the opposite: the book turned up to 11, and you aim. The world goes dark, time slows, and the book sprays huge runes by itself for four seconds while you sweep them across the room. The first runes came out double size right at the book and covered the crosshair, so now they grow as they fly. Both specials had the same darkness, so this one got Matrix rain: gold runes falling down every wall. It was way too busy at first, and the ceiling was a dead black lid, so the ceiling now has big rings of runes turning in opposite directions. One ring overhead didn't work, because you'd have to look straight up to see it. The gold grid lines on the ceiling are still there as a backup.
+
+Tomorrow: Crimson Bloom doesn't look nearly as cool as the other two specials anymore, so that comes first, then the amulet. Once all four weapons are done, I want to redo enemy health and weapon damage from scratch, and then get back to making enemies.
+
 ## 2026-12-26: Making the starting staff feel alive
 
 A whole day on the starting staff, the weapon you'll hold the most. First a hidden limit of five clicks a second, so an auto-clicker can't beat the book. I kept the kick as it is, because the staff flinging back feels like casting a fishing line.
@@ -21,6 +33,8 @@ So now it's in beats, with the game slowed right down. The level goes dark in di
 Things that went wrong on the way: I asked for the staff upright in the middle, held in both hands, and it covered the crosshair and hid the ball, so it's just raised in the right hand now. Claude worked the angle out from the sprite instead of guessing, which I'd asked for. The first dither glow was chunky, then too filled in; now each ring outwards has fewer and fainter dots. The trail was a line of sparks, then a solid core that started as a big salmon block in your face. The motes being sucked in all drew over the staff, so they seemed to come from between me and it.
 
 A rule for every special: casting one knocks enemy shots out of the air, and none get through while it plays. Getting shot four times the moment you cast your big move feels awful. Same for Skyfall.
+
+To close the day: the staff and its special are now in every level, not just the Arena, and I turned the always-full-mana cheat back off. Two weapons I really like now. The next two days are for the last two, the amulet and the book. Then throwables and the HUD are good, and I can get back to enemies and levels.
 
 ## 2026-12-24: A quieter HUD, and smashing ice
 

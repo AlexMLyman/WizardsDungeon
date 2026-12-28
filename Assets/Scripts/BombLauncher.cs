@@ -44,8 +44,6 @@ public class BombLauncher : Weapon
     [SerializeField] private StormCall.Settings skyfall = new();
     [Tooltip("How far the staff is lifted as it's cast.")]
     [SerializeField] private Vector3 raise = new Vector3(0f, 0.12f, 0f);
-    [Tooltip("Test switch: the special costs no mana.")]
-    [SerializeField] private bool freeSpecial;
 
     private InputAction _special;
     private StormCall _storm;
@@ -183,7 +181,7 @@ public class BombLauncher : Weapon
     private void TrySpecial()
     {
         if (_storm != null || cameraTransform == null || bombPrefab == null) return;
-        if (!freeSpecial && (_playerStats == null || !_playerStats.ConsumeMana(skyfall.cost))) return;
+        if (_playerStats == null || !_playerStats.SpendOnSpecial(skyfall.cost)) return;
         SpecialCast.ClearShots();
         SpecialCast.Guard(skyfall.gather + skyfall.strikeTime + 0.4f);   // no enemy shot gets through while the storm strikes
         StartCoroutine(RaiseRoutine(raise, 0.12f, skyfall.gather + 0.25f, 0.35f));

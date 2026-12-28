@@ -20,7 +20,9 @@ public class PlayerStats : MonoBehaviour, IDamageable
     [Tooltip("Mana granted per enemy kill, via GameEventManager.onEnemyKilled.")]
     [SerializeField] private float manaPerKill = 10f;
     [Tooltip("Test switch: mana is always full, so specials can be cast again and again.")]
-    [SerializeField] private bool alwaysFullMana;
+    [SerializeField] private bool alwaysFullMana = true;   // on by default while specials are being tested (Alex, 2026-12-27)
+    [Tooltip("Test switch: every weapon's special costs no mana. One switch for all of them (Alex, 2026-12-26).")]
+    [SerializeField] private bool freeSpecials;
     private float _currentMana;
 
     [Header("Score")]
@@ -273,6 +275,9 @@ public class PlayerStats : MonoBehaviour, IDamageable
     {
         return _currentMana >= amount;
     }
+
+    /// <summary>Pays for a special: free with the Free Specials test switch, otherwise its cost in mana.</summary>
+    public bool SpendOnSpecial(float cost) => freeSpecials || ConsumeMana(cost);
 
     public bool ConsumeMana(float amount)
     {

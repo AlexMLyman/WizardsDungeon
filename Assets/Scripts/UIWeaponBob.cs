@@ -36,6 +36,43 @@ public class UIWeaponBob : MonoBehaviour, IWeaponBob
     [Tooltip("How far up from rest the idle float goes.")]
     [SerializeField] private float staticBobHeight = 0.05f;
 
+    [Header("Floating weapons (book, amulet): showing the walk")]
+    [Tooltip("How a floating weapon (Static Bob on, walk bob off) shows that you're walking. Being tried out (Alex, 2026-12-26): in the editor, B cycles every floating weapon through them in Play mode.")]
+    [SerializeField] private FloatStyle floatStyle = FloatStyle.OneRhythm;
+    [Tooltip("How far a floating weapon bobs with each step, at walking pace (running is 1.5x).")]
+    [SerializeField] private float floatStepAmount = 0.035f;
+    [Tooltip("String: how stiff the spring to the walking hand is. Lower is looser and later.")]
+    [SerializeField] private float stringStiffness = 70f;
+    [Tooltip("String: how quickly its swinging dies down. Lower overshoots more.")]
+    [SerializeField] private float stringDamping = 7f;
+    [Tooltip("String and Drift: how far it lags when you start, stop or strafe, per m/s of change.")]
+    [SerializeField] private float lagPerSpeed = 0.012f;
+    [Tooltip("Drift: how far it swings out when you turn, per degree a frame.")]
+    [SerializeField] private float turnLag = 0.006f;
+
+    public enum FloatStyle
+    {
+        Float,      // the old way: floats the same whether you walk or not
+        OneRhythm,  // one wave: the slow float speeds up and shrinks into the step bob as you walk
+        String,     // hangs on a soft spring from an unseen hand that walk-bobs; follows late and loose
+        Drift,      // always the float; walking shows only as lag when you start, stop, strafe or turn
+    }
+
+    // Shared, so B switches every floating weapon at once. -1: each uses its own Float Style.
+    private static int _tryStyle = -1;
+    private static float _labelUntil;
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+    private static void ResetTry() { _tryStyle = -1; _labelUntil = 0f; }
+
+    private FloatStyle Style => _tryStyle >= 0 ? (FloatStyle)_tryStyle : floatStyle;
+    private bool Floating => staticBob && !enableWalkBob;
+
+    // Floating state
+    private float _floatPhase, _move;
+    private Vector3 _springPos, _springVel, _smoothVel, _lagOffset;
+    private bool _springReady;
+    private float _lastYaw;
+
     // Internal state
     private float _timer;
     private float _staticBobPhase;
@@ -89,6 +126,8 @@ public class UIWeaponBob : MonoBehaviour, IWeaponBob
     {
         if (_player != null && _player.IsFrozenSolid) return; // stuck, like the rest of the player
 
+        if (Floating && Style != FloatStyle.Float) { FloatBob(); return; }
+
         // Get the player's horizontal speed (ignoring vertical falling/jumping)
         Vector3 horizontalVelocity = new Vector3(playerController.velocity.x, 0, playerController.velocity.z);
         float currentSpeed = horizontalVelocity.magnitude;
@@ -137,5 +176,101 @@ public class UIWeaponBob : MonoBehaviour, IWeaponBob
 
             weaponTransform.localPosition = Vector3.Lerp(weaponTransform.localPosition, restTarget, Time.deltaTime * returnSpeed);
         }
+    }
+
+    // One continuous motion for a floating weapon, so the float and the walk never fight each other.
+    private void FloatBob()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+        Vector3 vel = playerController.velocity; vel.y = 0f;
+        float speed = vel.magnitude;
+        bool running = speed > sprintSpeedThreshold;
+        _move = Mathf.MoveTowards(_move, Mathf.Clamp01(speed / 3f), dt * 3f);   // eased, so starting and stopping blend
+
+        float stepSpeed = running ? runBobSpeed : walkBobSpeed;
+        float stepAmount = floatStepAmount * (running ? 1.5f : 1f);
+        if (_player != null)
+        {
+            stepSpeed *= Mathf.Lerp(1f, HeavyBobSpeed, _player.Heaviness);
+            stepAmount *= Mathf.Lerp(1f, HeavyBobAmount, _player.Heaviness);
+        }
+
+        // Lag from changes in how you move, in the weapon's own space (x right, z forward): it trails behind
+        // when you start, swings on when you stop.
+        Transform space = weaponTransform.parent != null ? weaponTransform.parent : weaponTransform;
+        Vector3 local = space.InverseTransformDirection(vel);
+        _smoothVel = Vector3.Lerp(_smoothVel, local, dt * 3f);
+        Vector3 lag = -(local - _smoothVel) * lagPerSpeed;
+        lag.y = -Mathf.Abs(lag.z) * 0.5f;   // and dips a little as it's dragged
+        float yaw = space.eulerAngles.y;
+        float turn = Mathf.DeltaAngle(_lastYaw, yaw);
+        _lastYaw = yaw;
+
+        Vector3 target;
+        switch (Style)
+        {
+            case FloatStyle.OneRhythm:
+            {
+                _floatPhase += dt * Mathf.Lerp(staticBobSpeed, stepSpeed, _move);
+                float amount = Mathf.Lerp(staticBobHeight, stepAmount, _move);
+                Vector3 bob = new Vector3(Mathf.Cos(_floatPhase * 0.5f) * amount * 0.5f * _move, Mathf.Sin(_floatPhase) * amount, 0f);
+                target = _defaultPosition + bob;
+                weaponTransform.localPosition = Vector3.Lerp(weaponTransform.localPosition, target, dt * 15f);
+                return;
+            }
+            case FloatStyle.String:
+            {
+                // The unseen hand: the plain walk bob when walking, the slow float when still.
+                _floatPhase += dt * staticBobSpeed;
+                if (_move > 0.01f) _timer += dt * stepSpeed;
+                Vector3 walk = new Vector3(Mathf.Cos(_timer * 0.5f) * stepAmount * 0.75f, Mathf.Sin(_timer) * stepAmount * 1.5f, 0f) * _move;
+                Vector3 idle = Vector3.up * Mathf.Sin(_floatPhase) * staticBobHeight * (1f - _move);
+                target = _defaultPosition + walk + idle + lag;
+                if (!_springReady) { _springPos = weaponTransform.localPosition; _springVel = Vector3.zero; _springReady = true; }
+                Vector3 accel = (target - _springPos) * stringStiffness - _springVel * stringDamping;
+                _springVel += accel * dt;
+                _springPos += _springVel * dt;
+                weaponTransform.localPosition = _springPos;
+                return;
+            }
+            default: // Drift
+            {
+                _floatPhase += dt * staticBobSpeed;
+                _lagOffset.x += -turn * turnLag;
+                _lagOffset = Vector3.Lerp(_lagOffset, Vector3.zero, dt * 4f);
+                _lagOffset = Vector3.ClampMagnitude(_lagOffset, 0.15f);
+                target = _defaultPosition + Vector3.up * Mathf.Sin(_floatPhase) * staticBobHeight + Vector3.ClampMagnitude(lag * 1.5f, 0.15f) + _lagOffset;
+                weaponTransform.localPosition = Vector3.Lerp(weaponTransform.localPosition, target, dt * 6f);
+                return;
+            }
+        }
+    }
+
+#if UNITY_EDITOR
+    // B: try the floating styles in Play mode, for every floating weapon at once.
+    private void LateUpdate()
+    {
+        var keyboard = UnityEngine.InputSystem.Keyboard.current;
+        if (!Floating || keyboard == null || !keyboard.bKey.wasPressedThisFrame || Time.frameCount == _pressedFrame) return;
+        _pressedFrame = Time.frameCount;   // once a frame, though the book and amulet both listen
+        int count = System.Enum.GetValues(typeof(FloatStyle)).Length;
+        _tryStyle = ((_tryStyle < 0 ? (int)floatStyle : _tryStyle) + 1) % count;
+        _labelUntil = Time.unscaledTime + 2f;
+    }
+    private static int _pressedFrame = -1;
+
+    private void OnGUI()
+    {
+        if (!Floating || Time.unscaledTime > _labelUntil) return;
+        GUI.Label(new Rect(20, 20, 400, 30), "Floating bob: " + Style + "   (B for the next)");
+    }
+#endif
+
+    private void OnEnable()
+    {
+        _springReady = false;
+        Transform t = weaponTransform != null ? weaponTransform : transform;
+        _lastYaw = t.parent != null ? t.parent.eulerAngles.y : 0f;
     }
 }
