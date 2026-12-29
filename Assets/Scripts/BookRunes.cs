@@ -48,7 +48,9 @@ public class BookRunes : MonoBehaviour
     [SerializeField] private Color gold = new Color32(250, 222, 110, 255);
     [SerializeField] private Color rim = new Color32(214, 150, 40, 255);
     [SerializeField] private Color inside = new Color32(40, 22, 6, 230);
-    [SerializeField] private Color emptyRim = new Color32(110, 80, 30, 200);
+    [SerializeField] private Color emptyRim = new Color32(136, 100, 38, 218);
+    [Tooltip("An empty coin is only its dull rim, hollow, rather than dark inside like a full one, so it reads as an empty slot at a glance (Alex, 2026-12-28).")]
+    [SerializeField] private bool emptyHollow = true;
     [SerializeField] private Color glint = new Color32(255, 255, 240, 255);
     [Tooltip("A rune coming back flashes white for this long.")]
     [SerializeField] private float refillFlash = 0.1f;
@@ -172,7 +174,7 @@ public class BookRunes : MonoBehaviour
         }
     }
 
-    // An 11x11 coin: dark middle, gold rim, the rune in gold with a glint. Empty: no rune, a dull rim.
+    // An 11x11 coin: dark middle, gold rim, the rune in gold with a glint. Empty: no rune, a dull rim, hollow.
     // White: the coin lit up, gold inside a white rim, for the flash as a rune comes back.
     private Sprite Coin(string glyph, bool empty, bool white = false)
     {
@@ -183,6 +185,7 @@ public class BookRunes : MonoBehaviour
             {
                 float r = Mathf.Sqrt((x - 5) * (x - 5) + (y - 5) * (y - 5));
                 if (r > 5.3f) continue;
+                if (empty && emptyHollow && r < 4.2f) continue;
                 Color c = r < 4.2f ? inside : empty ? emptyRim : rim;
                 if (white) c = r < 4.2f ? gold : glint;
                 px[y * S + x] = c;

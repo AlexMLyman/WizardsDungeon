@@ -5569,6 +5569,8 @@ GameObject:
   - component: {fileID: 531508590}
   - component: {fileID: 531508592}
   - component: {fileID: 531508593}
+  - component: {fileID: 531508594}
+  - component: {fileID: 531508595}
   m_Layer: 8
   m_Name: Amulet
   m_TagString: Untagged
@@ -5585,8 +5587,8 @@ Transform:
   m_GameObject: {fileID: 531508588}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0.043619405, w: 0.9990483}
-  m_LocalPosition: {x: -0.5, y: 0.65, z: 0}
-  m_LocalScale: {x: 0.6, y: 0.6, z: 0.6}
+  m_LocalPosition: {x: -0.5, y: 0.6, z: 0}
+  m_LocalScale: {x: 0.7, y: 0.7, z: 0.7}
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 2063210707}
@@ -5606,16 +5608,16 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7606134f346e0c14d96946adfbabd72f, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Shotgun
-  fireRate: 0.5
+  fireRate: 0.75
   weaponRange: 100
-  weaponDamage: 5
+  weaponDamage: 6
   impactForce: 225
   isAutomatic: 0
   maxClicksPerSecond: 5
   fireClips: []
   fireAudioSource: {fileID: 0}
   fireAnim: {fileID: 0}
-  projectilePrefab: {fileID: 8482200456049085883, guid: 1c2030d7412b0734d8bc737563b705a8, type: 3}
+  projectilePrefab: {fileID: 8482200456049085883, guid: 7fffb1388115d4746a75e2120d1b2505, type: 3}
   projectileSpeed: 45
   muzzlePoint: {fileID: 1963955309}
   muzzleOffset: {x: 0.3, y: -0.3, z: 0.5}
@@ -5649,6 +5651,7 @@ MonoBehaviour:
   _playerStats: {fileID: 1680696392}
   pelletCount: 8
   spreadAngle: 10
+  verticalSpread: 0.5
   damageFalloff:
     serializedVersion: 2
     m_Curve:
@@ -5732,7 +5735,7 @@ SpriteRenderer:
   m_SortingLayer: 0
   m_SortingOrder: 500
   m_MaskInteraction: 0
-  m_Sprite: {fileID: -1922965447, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
+  m_Sprite: {fileID: 21300000, guid: e1e8da0e6741f704d9cf54f661a63a6d, type: 3}
   m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_FlipX: 0
   m_FlipY: 0
@@ -5781,9 +5784,9 @@ MonoBehaviour:
   playerController: {fileID: 1680696395}
   weaponTransform: {fileID: 531508589}
   enableWalkBob: 0
-  walkBobSpeed: 8
+  walkBobSpeed: 5.5
   walkBobAmount: 0.015
-  runBobSpeed: 12
+  runBobSpeed: 8
   runBobAmount: 0.035
   sprintSpeedThreshold: 5
   returnSpeed: 8
@@ -5796,6 +5799,107 @@ MonoBehaviour:
   stringDamping: 7
   lagPerSpeed: 0.012
   turnLag: 0.006
+--- !u!114 &531508594
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 531508588}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db4c42bba470e484abb66c700f37002c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AmuletLife
+  cord: 1
+  cordLight: {r: 0.56078434, g: 0.28627452, b: 0.45882353, a: 1}
+  cordDark: {r: 0.2784314, g: 0.12941177, b: 0.21960784, a: 1}
+  cordStiffness: 43
+  cordDamping: 6.2
+  cordMaxLag: 3
+  cordBend: 1.4
+  cordWholePixels: 1
+  cordFloat: 1.6
+  cordFloatTime: 2.6
+  haloMaterial: {fileID: 2100000, guid: cd4d8f26f45e1674b8d1f1b885f43a9e, type: 2}
+  halo: 1
+  haloColor: {r: 0.15686275, g: 0.78431374, b: 0.6666667, a: 1}
+  haloSize: 16
+  haloOpacity: 0.55
+  haloBreath: 0.25
+  haloBreathTime: 2.8
+  haloFlare: 1.6
+  flareTime: 0.35
+  haloDither: 0
+  glint: 1
+  glintEvery: {x: 1.8, y: 3.4}
+  glintTime: 0.3
+  sparkles: 1
+  sparkleEvery: {x: 0.5, y: 1.4}
+  sparkleTime: 0.5
+  sparkleColor: {r: 0.9254902, g: 1, b: 0.9647059, a: 1}
+  sparkleArmColor: {r: 0.5882353, g: 0.9019608, b: 0.8235294, a: 1}
+  readiness: 1
+  emptyHalo: 0.15
+  emptyDim: 0.45
+  readyRing: 1
+  ringTime: 0.3
+  ringGrow: 1.6
+  ringColor: {r: 0.5882353, g: 0.9411765, b: 0.84313726, a: 1}
+  readyMotes: 3
+  moteOrbit: 10
+  moteFlat: 0.35
+  moteTurnTime: 2.6
+--- !u!114 &531508595
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 531508588}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57577e5a2da5af346b52b51df670baa5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Constellation
+  cost: 100
+  gatherTime: 1.1
+  spreadSpeed: 24
+  raise: {x: 0, y: 0.14, z: 0}
+  figures: 10
+  skySize: 5
+  wallSkySize: 3.5
+  drawTime: 0.5
+  skyStrength: 0.5
+  flyTime: 0.2
+  range: 25
+  joinTime: 0.45
+  hailTime: 1.3
+  hailShots: 60
+  hailSpeed: 40
+  hailScale: 2
+  hailDamage: 12
+  hailTint: {r: 0.6862745, g: 1, b: 0.89411765, a: 1}
+  hailForce: 120
+  burnTime: 0.8
+  burstDamage: 140
+  releaseForce: 600
+  burstGap: 0.08
+  burstChips: 10
+  releaseTime: 0.6
+  slowScale: 0.2
+  slowEase: 0.35
+  castShake: 0.3
+  hitShake: 0.05
+  burstShake: 0.35
+  releaseShake: 1
+  walls:
+    serializedVersion: 2
+    m_Bits: 8
+  pale: {r: 0.9254902, g: 1, b: 0.9647059, a: 1}
+  mid: {r: 0.5882353, g: 0.9019608, b: 0.8235294, a: 1}
+  teal: {r: 0.15686275, g: 0.78431374, b: 0.6666667, a: 1}
+  deep: {r: 0.07058824, g: 0.39215687, b: 0.34509805, a: 1}
 --- !u!43 &534811321
 Mesh:
   m_ObjectHideFlags: 0
@@ -7815,7 +7919,8 @@ MonoBehaviour:
   gold: {r: 0.98039216, g: 0.87058824, b: 0.43137255, a: 1}
   rim: {r: 0.8392157, g: 0.5882353, b: 0.15686275, a: 1}
   inside: {r: 0.15686275, g: 0.08627451, b: 0.023529412, a: 0.9019608}
-  emptyRim: {r: 0.43137255, g: 0.3137255, b: 0.11764706, a: 0.78431374}
+  emptyRim: {r: 0.53333336, g: 0.39215687, b: 0.14901961, a: 0.85490197}
+  emptyHollow: 1
   glint: {r: 1, g: 1, b: 0.9411765, a: 1}
   refillFlash: 0.1
 --- !u!114 &685014771
@@ -7834,7 +7939,9 @@ MonoBehaviour:
   gatherTime: 0.6
   wallMarks: 14
   markReach: 14
+  markScale: 3
   ringColor: {r: 0.32941177, g: 0.23529412, b: 0.039215688, a: 1}
+  ceiling: 0
   raise: {x: 0, y: 0.12, z: 0}
   torrentTime: 4
   rate: 20
@@ -24281,6 +24388,24 @@ MonoBehaviour:
   ballScale: 2.4
   holdOffset: {x: 0, y: 0.2, z: 0}
   holdTilt: 6
+  darkTouch: 2
+  ballLight: 9
+  gemLight: 4
+  glowReach: 3
+  glowLife: 1.8
+  glowStep: 0.9
+  burns: 1
+  burnWidth: 0.35
+  floorTouch: 2
+  hangMotes: 160
+  hangReach: 14
+  sweepReach: 1.8
+  sweepPush: 7
+  launchOut: {x: 5, y: 1.5, z: 7}
+  overshoot: 1.5
+  loopWidth: 5
+  veinGrowTime: 0.6
+  veinReach: 30
   ringColor: {r: 0.27450982, g: 0.03137255, b: 0.023529412, a: 1}
   lightColor: {r: 1, g: 0.5882353, b: 0.5019608, a: 1}
   midColor: {r: 1, g: 0.29803923, b: 0.19607843, a: 1}
@@ -24294,10 +24419,22 @@ MonoBehaviour:
   markRadius: 0.6
   range: 60
   aimRadius: 0.6
-  runSpeed: 45
-  aimedDamage: 250
-  damage: 150
-  force: 700
+  passSpeed: 70
+  hitsPerEnemy: 3
+  maxHits: 20
+  leastHitsEach: 2
+  hitDamage: 60
+  hitForce: 250
+  aimedBonus: 100
+  releaseForce: 700
+  hitScale: 1.8
+  hitRing: 12
+  hitSparks: 22
+  hitPop: 0.35
+  hitTip: 14
+  hitPopTime: 0.3
+  frontPull: 0.6
+  stitchDepth: 0.8
   trailStep: 0.18
   trailMaterial: {fileID: 0}
   coreLife: 0.6

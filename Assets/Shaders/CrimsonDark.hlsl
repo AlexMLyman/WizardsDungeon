@@ -10,6 +10,9 @@
 // The crimson staff's ball light (_DarkStyle 3, Alex 2026-12-28, after the veins felt wrong for a ball): the level goes
 // dark and the ball is its only light, lighting walls and floor scarlet as it flies past, and where it has been
 // keeps an afterglow for a moment, so its zigzag is painted across the room.
+// The amulet's special (Constellation, _DarkStyle 4, Alex 2026-12-28): the level goes dark and fills with the amulet's
+// own four-pointed sparkles on every surface, spreading out from the player, twinkling; and constellations, real ones
+// (looked up) and made-up ones, draw themselves star by star and line by line across the ceiling and walls.
 // Include after Dither.hlsl and PushRing.hlsl (it borrows PushNoise), and use while _CrimsonDark is above 0.
 #ifndef CRIMSON_DARK_INCLUDED
 #define CRIMSON_DARK_INCLUDED
@@ -39,6 +42,18 @@ TEXTURE2D(_RuneGlyphs);
 // The book's ceiling while it rains (Alex, 2026-12-27, trying them): 0 rings of runes across it, turning, centred on
 // the player; 1 runes twinkling in and out; 2 the ceiling's grid lines in gold.
 float _CeilStyle;
+
+// Set by Constellation: how far out from the player (_CrimsonAt) the sparkles have spread (m) and a white flash (0 to
+// 1); its stars (xyz, w when they open, real seconds; far in the future for none) and how bright (x: 0 faint to 2
+// brightest); its lines (x, y the two stars, z when it starts drawing); how many stars and lines.
+float4 _StarSpread;
+float4 _StarPts[256];
+float4 _StarMag[64];   // four stars to each: star i is _StarMag[i / 4][i % 4]
+float4 _StarLines[256];
+float4 _StarCounts;     // stars, lines, figures
+float4 _StarFigs[16];   // each constellation's bounding sphere: centre, radius
+float4 _StarFigSpans[16];   // its stars [x, y) and lines [z, w)
+float4 _StarWave;   // the amulet's wave: where it rings out from, and how far it's got (0: none yet)
 
 half GlyphOn(int glyph, int2 px) { return LOAD_TEXTURE2D(_RuneGlyphs, int2(glyph * 5 + px.x, px.y)).r; }
 
@@ -315,6 +330,113 @@ float Seams(half3 color, float3 p, float bayer)
     return amount > 0.75 ? 2 : 1;
 }
 
+float StarHash(float2 c) { return frac(sin(dot(c, float2(41.37, 17.91))) * 24634.6345); }
+
+// A surface's own 2D grid of dots, as CrimsonDark makes it, for a point on that surface.
+float2 SurfaceGrid(float3 at, float3 n)
+{
+    float3 c = floor((at + n * 0.01) / DITHER_DOT);
+    return abs(n.y) > 0.5 ? c.xz : float2(c.x + c.z, c.y);
+}
+
+// A four-pointed star of arm length `size` dots at offset d (in dots) from its middle: 0 none, else a shade
+// (4 white middle, 3 pale, 2 teal, 1 deep tip).
+float StarShape(int2 d, int size)
+{
+    if (d.x == 0 && d.y == 0) return 4;
+    int a = abs(d.x), b = abs(d.y);
+    if ((a == 0 && b <= size) || (b == 0 && a <= size))
+    {
+        int r = max(a, b);
+        return r == size ? (size >= 2 ? 1 : 2) : r == 1 ? 3 : 2;
+    }
+    if (size >= 3 && a == 1 && b == 1) return 1;   // the long star's diagonal glints
+    return 0;
+}
+
+// The amulet's sky on this dot: 0 none, else a shade as StarShape's.
+float Stars(float3 p, float3 n, float2 grid, float bayer, out bool glowOnly)
+{
+    glowOnly = false;
+    float t = _CrimsonAt.w;
+    float best = 0;
+    // The wave (Alex, 2026-12-29): where its dome cuts a surface, a band of bright stars. The sky stays up behind it.
+    bool front = false;
+    if (_StarWave.w > 0) front = abs(length(p - _StarWave.xyz) - _StarWave.w) < 0.9;
+    // Constellations: only those whose bounding sphere holds this dot (Alex, 2026-12-28: looping every star and
+    // line on every pixel ran the GPU hot). In each, its lines first, then its stars over them.
+    int figs = (int)_StarCounts.z;
+    [loop] for (int f = 0; f < figs; f++)
+    {
+        float4 F = _StarFigs[f];
+        float3 dv = p - F.xyz;
+        if (dot(dv, dv) > F.w * F.w) continue;
+        float4 S = _StarFigSpans[f];
+        [loop] for (int j = (int)S.z; j < (int)S.w; j++)
+        {
+            float4 L = _StarLines[j];
+            float age = t - L.z;
+            if (age < 0) continue;
+            float3 a = _StarPts[(int)L.x].xyz, b = _StarPts[(int)L.y].xyz;
+            if (abs(dot(n, p - a)) > DITHER_DOT * 1.5 || abs(dot(n, p - b)) > DITHER_DOT * 1.5) continue;   // on this surface
+            float2 ga = SurfaceGrid(a, n), gb = SurfaceGrid(b, n);
+            float2 ab = gb - ga;
+            float len2 = max(dot(ab, ab), 0.0001);
+            float q = dot(grid - ga, ab) / len2;
+            float drawn = saturate(age / 0.22);   // drawing itself out from the first star
+            if (q < 0 || q > drawn) continue;
+            float2 off = grid - (ga + ab * q);
+            float w = max(abs(off.x), abs(off.y));
+            // Faint (Alex, 2026-12-28: a hint of something): a dithered core, deep teal at low strength, flashing as
+            // it draws; the sides only when drawn strongly. Strength in _StarSpread.z.
+            float k = _StarSpread.z;
+            if (w < 0.5 && (age < 0.3 || bayer < k * 1.3)) best = max(best, age < 0.3 ? 3 : (k > 0.6 ? 2 : 1));
+            else if (w < 1.0 && bayer < (k - 0.6) * 0.9) best = max(best, 1);
+        }
+        [loop] for (int i = (int)S.x; i < (int)S.y; i++)
+        {
+            float4 P = _StarPts[i];
+            float age = t - P.w;
+            if (age < 0) continue;
+            if (abs(dot(n, p - P.xyz)) > DITHER_DOT * 1.5) continue;
+            float mag = _StarMag[i >> 2][i & 3];
+            if (mag < 0) continue;   // an unseen point a line folds through, at the edge between two surfaces
+            int2 d = (int2)(grid - SurfaceGrid(P.xyz, n));
+            if (abs(d.x) > 12 || abs(d.y) > 12) continue;
+            // Opening: a burst a size bigger for a moment, then breathing.
+            float breathe = sin(t * (2.0 + i * 0.37) + i) > 0.6 ? 1 : 0;
+            float k = _StarSpread.z;
+            int size = (int)(1 + mag * (0.5 + k)) + (age < 0.15 ? 2 : breathe);
+            float s = StarShape(d, size);
+            if (s > 0) return max(age < 0.15 ? s : min(s, k < 0.5 ? 3 : 4), best);   // faint: no white middle once open
+            // A dithered glow round the bright ones, fading with the strength.
+            float r = length((float2)d), R = (4 + 3 * mag) * k;
+            if (r < R && bayer < 0.45 * (1 - r / R) * k + 0.03) glowOnly = true;
+        }
+    }
+    if (best > 0) return best;
+
+    // The sparkles all over: one maybe in each 6x6 block of dots, once the spread has reached it.
+    float dist = length(p - _CrimsonAt.xyz);
+    if (dist > _StarSpread.x) return 0;
+    const float CELL = 6.0;
+    float2 c = floor(grid / CELL);
+    float h = StarHash(c + floor(n.xz * 3.0) * 17.0);
+    float density = front ? 0.85 : n.y < -0.5 ? 0.42 : 0.3;
+    if (h > density) return 0;
+    float2 at = c * CELL + 1 + floor(float2(frac(h * 7.31), StarHash(c + 5.3)) * (CELL - 2));
+    int2 d = (int2)(grid - at);
+    float phase = frac(t * lerp(0.4, 1.1, frac(h * 13.7)) + frac(h * 91.3));
+    float tw = sin(phase * 6.2831853);
+    bool big = frac(h * 53.1) < 0.18;
+    // Just reached by the spread: opens bright.
+    bool fresh = front || _StarSpread.x - dist < 1.2;
+    int size = fresh ? 2 : tw > 0.75 ? (big ? 2 : 1) : tw > 0.2 ? (big ? 1 : 0) : -1;
+    if (size < 0) return d.x == 0 && d.y == 0 && tw > -0.3 ? 1 : 0;   // a faint dot between twinkles
+    if (size == 0) return d.x == 0 && d.y == 0 ? 2 : 0;
+    return StarShape(d, size);
+}
+
 half3 CrimsonDark(half3 color, float3 ws, float3 n)
 {
     float3 cell = floor((ws + n * 0.01) / DITHER_DOT);
@@ -322,6 +444,21 @@ half3 CrimsonDark(half3 color, float3 ws, float3 n)
     float2 grid = flat ? cell.xz : float2(cell.x + cell.z, cell.y);
     float bayer = Bayer4(grid);
     float3 p = (cell + 0.5) * DITHER_DOT;
+
+    if (_DarkStyle > 3.5)
+    {
+        bool glowOnly;
+        float star = Stars(p, n, grid, bayer, glowOnly);
+        if (star > 0 && bayer < _CrimsonDark * 1.1)
+        {
+            if (_StarSpread.y > 0.5) return half3(1, 1, 1);
+            // The amulet's own colors (linear): white, pale teal, teal, deep teal.
+            return star > 3.5 ? half3(0.84, 1.0, 0.92) : star > 2.5 ? half3(0.30, 0.79, 0.64) : star > 1.5 ? half3(0.02, 0.58, 0.41) : half3(0.006, 0.13, 0.10);
+        }
+        if (glowOnly && bayer < _CrimsonDark) return half3(0.006, 0.13, 0.10);
+        if (_CrimsonDark * 0.95 > bayer) return color * 0.08;
+        return color * lerp(1.0, 0.35, saturate(_CrimsonDark));
+    }
 
     if (_DarkStyle > 2.5)
     {

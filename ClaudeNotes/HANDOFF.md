@@ -65,7 +65,15 @@ If this disagrees with `DESIGN.md` or with Alex, they win. Update **Where things
 - Fire grenade rim and whoosh, and poison rim, fade with height on walls like the ice's (Alex: good).
 - Test GIFs are in `ClaudeNotes/mockups/crimson_bloom/` (about 90 MB, left out of git).
 
-**Next (Alex, 2026-12-28):** the amulet (shotgun). After all four weapons: a full rework of enemy health and weapon damage, then more enemies.
+**2026-12-29 (committed; Alex: all four weapons "mostly done"): the amulet.** Arena only. Details in DESIGN.md (Combat, the amulet and Constellation paragraphs).
+- Look: teal crystal (`amulet_crystal.png`), cord loop redrawn by code each frame with secondary motion (`AmuletLife`), sparkles only on the crystal, readiness halo that pops when charged plus slow orbiting motes while ready.
+- Shot: `ShardShot.prefab` (`ShardShot.cs`), crystal shards with halos (`GlowHaloShard.mat`), flatter spread; hit `ShardHit.cs`, bouncing gem bits kept, specks left in walls that fade.
+- The book's empty rune coins are a little brighter. No weapon switching during a special.
+- Special `Constellation` (Q): darkens (`CrimsonDark.hlsl` `_DarkStyle` 4), stars fly from the amulet, then 23 drawn figures (6 familiar, 6 zodiac, 11 made up; `ClaudeNotes/mockups/urania/sky_set.py` writes their data) laid flat on ceiling and walls and folded round corners, one per 60 m2 of floor (3 to 16). Per-figure bounding spheres keep the shader cheap. Attack Wave (Hail kept as an option): a low ring wall of stars (`StarDome.shader`, `Resources/StarDome.mat`, 1.6 m, two layers turning opposite ways, carries on down off ledges); enemies in sight are thrown like the push and hit by a swarm of multicoloured sparkles; 140 damage, kills anything left under 30%. Rule: every special clears a room, with mild differences.
+- DESIGN.md also has: darkening means special (every special darkens), and a list of one-use magic item ideas (colour flip, veins, life drain, webs, vines).
+- Left out of git: `mockups/crimson_bloom/` (90 MB) and `mockups/urania/` plates, debug renders and downloaded scans.
+
+**Next (Alex, 2026-12-29):** the small to-do items: finish environmental hazards and a couple of things with the brick tiling. Then a full rework of enemy health and weapon damage, then more enemies. Later: the amulet's kick (pendant swing).
 
 **Damage today (Arena):** crimson staff 15 a click, 5 clicks a second at most (60-75 a second); storm staff about 40 a ball on a direct hit plus 25 to each enemy within 4 m, about one ball a second; book 8 a shot, about 6 a second (about 48 a second), 17 shots a charge. Enemy health: knife goblin and mage 10, club goblin 20, Phantom 30, zombie 35.
 

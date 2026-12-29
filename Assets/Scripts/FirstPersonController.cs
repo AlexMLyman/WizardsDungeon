@@ -1103,7 +1103,9 @@ private void CameraRotation()
         // 3. Check our two guard conditions:
         //    - Was there any switch input? (switchDirection is not 0)
         //    - Is a switch already in progress?
-        if (switchDirection == 0 || _isSwitchingWeapon)
+        //    - Is a special playing? No switching mid-special (Alex, 2026-12-28). Guarding lasts the whole
+        //      special and a moment after, for every weapon's special.
+        if (switchDirection == 0 || _isSwitchingWeapon || SpecialCast.Guarding)
         {
             return;
         }

@@ -2,6 +2,18 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-29: The amulet, and all four weapons done (mostly)
+
+The amulet took from last night through today. It's teal now. The cord was the fussy part: a drawn loop looked dead, two little loops looked silly, and two sprites bobbing separately came apart at the top. What worked was keeping close to the original drawing and letting code redraw the loop each frame, so it swings a little behind the gem, like secondary motion. Then tuning: the bob was too fast when walking, and the cord barely moved standing still, so now it sways about the same all the time. Bigger by about a fifth, a bit lower, two pixels shorter, and sparkles that only land on the crystal (one kept flashing over the white bit and vanishing).
+
+The shot is a spray of crystal shards with halos. The first ones were so small I could hardly see them. I kept the bouncing gem bits on the hit, since we took them off everything else and this is where they fit. The spread is flatter now, and shards leave little specks of crystal in the wall that fade. It shows it's ready again with a stronger halo that pops when it's charged, and slow motes circling while it waits.
+
+The special took the longest. Darkening is now a rule: every special darkens the room, and each adds its own touch. A colour-flip idea felt perfect, just not here, so it went on a list of one-use magic items, along with the veins we cut from the staff, a life-draining attack, webs across the screen, and vines. The amulet's touch is constellations. I got excited about the old *Urania's Mirror* star charts, but most real constellations don't look like anything. In the end we drew our own in the Orion and Cassiopeia style: a few everyone knows (Orion, Cassiopeia, the Big Dipper), a few zodiac signs, and made-up wizard ones like a key, an owl, an hourglass, a wizard's hat and a bat. Stars fly out of the amulet and the figures draw themselves across the ceiling and walls, folding round corners. The first version was projected from my eye, so a column would cut a figure in half, and it made my GPU roar. Both fixed. The number of them now depends on how big the room is.
+
+The attack is a wave. The rule I settled on: every special should clear a room, with only small differences, because in a tight spot you won't swap weapons, you'll use whatever special you have. The first wave swept the stars off the walls as it went, which threw away the whole sky. A big dome of stars over me just felt like something I was looking at. What works is a low ring wall of linked stars with a crystal top, rolling out across the floor like the push, in two layers turning opposite ways (one layer made it look like it was spinning). It carries on down off ledges. Enemies get thrown and hit by a swarm of sparkles in a few colours. One big star stuck on the front of them didn't read as a hit at all.
+
+I'm calling all four weapons mostly done. Next: the small to-do items, environmental hazards and the brick tiling, then redoing enemy health and weapon damage from scratch, then more enemies.
+
 ## 2026-12-28: Crimson Bloom, take two
 
 Small thing first: the fire grenade's ring used to climb walls as a full circle, so now it fades out going up, like the ice one does. Same for the poison cloud's edge.

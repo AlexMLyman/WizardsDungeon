@@ -124,6 +124,7 @@ public class Enemy : MonoBehaviour, IDamageable
     private const float HardHit = 20f; // m/s; only the shotgun throws this hard
     public bool IsDead => _isDead;
     public float Health => _health;
+    public float MaxHealth => maxHealth;
     /// <summary>How big it looks, 1 for a small knife goblin (its sprite, padding and all, is 3.8 m tall).</summary>
     public float Size => _sprite != null ? Mathf.Clamp(_sprite.bounds.size.y / 3.8f, 0.5f, 3f) : 1f;
     /// <summary>Frozen solid (Frozen): it doesn't move, act or stagger until it thaws.</summary>
