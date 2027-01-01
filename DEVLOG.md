@@ -2,6 +2,20 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2026-12-31: Poison, bricks, torches and locked doors
+
+With the weapons mostly done, it was time for the to-do list.
+
+Hazards first. Poison works like lava but bubbles, with a few motes drifting off it, and you can wade through it for some hit points. It slows you a little and keeps stinging for a bit after you get out. I swapped the Arena's lava for poison to test it. Oil slicks were out straight away, because black is already the background. Ice barely felt slippery, so it's shelved, and so are rune wards for now (they'll be a burning orange-red, not the staff's red).
+
+Bricks. The bricks didn't line up where walls meet or around windows, and the ramp never met the wall it led up to. The first ramp fix, a jagged edge, looked worse than what we started with. In the end we kept the original striped look and made the bricks run on into the next wall, then fixed a one-pixel offset. The windows still have little doubled black edges. We tried a few rethinks and none of them looked better, so that one stays open.
+
+I turned off aiming on the left trigger. Lots of boomer shooters don't have it, and this game is about running around shooting things, not sniping.
+
+Torches and braziers. Each level can have its own flame colour now: an eerie blue, a hellish red, a ghostly green. Blue was the first try, and its middle came out too white. Fixing that made it read as grey. What worked was three tones, like the original brazier: an outer glow, the flame, and a small bright core. The lantern needed a few core pixels too. The flames flicker slower now. Torches can start unlit and you light them by shooting them, with any weapon. The storm staff's special didn't light them at first. Brazier hitboxes: I tried making them walk-through and then changed my mind. Shots no longer leave splats on props.
+
+Locked doors. The torch door is grey, with little empty sockets that light up one by one as you light its torches, and it opens when they're all lit. It's 33 pixels wide so it can be symmetrical, which is now a project rule: anything can be a pixel off if that keeps it centred. The rattle opened a crack in the door, so I closed that up. There's a prison gate that needs a metal key, and both barrels stay: the old one recoloured to match the chest, plus a darker one. Maybe they'll drop different things later. Keys get their own row in the HUD, and a scroll (no idea what it does yet) sits top right. The health and mana bars are bigger, and a little steel bar under the weapon shows when it's ready to fire again.
+
 ## 2026-12-29: The amulet, and all four weapons done (mostly)
 
 The amulet took from last night through today. It's teal now. The cord was the fussy part: a drawn loop looked dead, two little loops looked silly, and two sprites bobbing separately came apart at the top. What worked was keeping close to the original drawing and letting code redraw the loop each frame, so it swings a little behind the gem, like secondary motion. Then tuning: the bob was too fast when walking, and the cord barely moved standing still, so now it sways about the same all the time. Bigger by about a fifth, a bit lower, two pixels shorter, and sparkles that only land on the crystal (one kept flashing over the white bit and vanishing).

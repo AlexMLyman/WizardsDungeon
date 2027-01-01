@@ -140,6 +140,7 @@ public class FireBlast : PotionBurst
         Field();
         if (_age <= whooshTime + 0.05f) { Smash(); Burst(); }
         if (_age >= _nextTick && _age < whooshTime + burnTime) { Burn(); _nextTick += burnTick; }
+        if (_age < whooshTime + burnTime) Lightable.LightWithin(_mid, Radius());   // unlit torches catch
         if (_cam == null) _cam = Camera.main;
         Puffs();
         Flames();

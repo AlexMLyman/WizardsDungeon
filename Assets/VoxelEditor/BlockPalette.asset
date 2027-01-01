@@ -57,6 +57,29 @@ MonoBehaviour:
     east: {fileID: 0}
     south: {fileID: 0}
     west: {fileID: 0}
+  - name: Poison
+    symbol: '%'
+    top: {fileID: 2100000, guid: 80a2ef0773c5437ca24e5142bc487b8b, type: 2}
+    side: {fileID: 2100000, guid: 80a2ef0773c5437ca24e5142bc487b8b, type: 2}
+    bottom: {fileID: 2100000, guid: 80a2ef0773c5437ca24e5142bc487b8b, type: 2}
+    theme: {fileID: 0}
+    lava: {fileID: 11400000, guid: 8379bd9ff7dd4424bbc338ce7008f3cf, type: 2}
+    north: {fileID: 0}
+    east: {fileID: 0}
+    south: {fileID: 0}
+    west: {fileID: 0}
+  - name: Ice
+    symbol: '='
+    top: {fileID: 2100000, guid: 1ea9e4c470c440ea916521af10779b93, type: 2}
+    side: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
+    bottom: {fileID: 2100000, guid: b26ca8c44ed066a47b3987f5168d30aa, type: 2}
+    theme: {fileID: 0}
+    lava: {fileID: 0}
+    ice: 1
+    north: {fileID: 0}
+    east: {fileID: 0}
+    south: {fileID: 0}
+    west: {fileID: 0}
   faceMaterials:
   - {fileID: 2100000, guid: 0f326099f08feb14880367d856c6ee85, type: 2}
   - {fileID: 2100000, guid: ecae069dd71237c43af352e5ca6df07c, type: 2}

@@ -29,8 +29,19 @@ public class PixelHUD : MonoBehaviour
     [SerializeField, Min(1)] private int backdropFade = 7;
     [Tooltip("How big the potions' bottles are drawn: 1 is the sprite's own size. Between whole numbers some of its pixels come out a HUD pixel wider than others.")]
     [SerializeField, Min(1f)] private float potionScale = 1.5f;
+    [Header("Readiness bar (Alex, 2026-12-31)")]
+    [Tooltip("A small bar under the weapon that fills as it gets ready to fire again, and flashes when it's ready.")]
+    [SerializeField] private bool readinessBar = true;
+    [SerializeField, Min(4)] private int readyWidth = 40;
+    [SerializeField, Min(1)] private int readyHeight = 3;
+    [Tooltip("HUD pixels right of the middle of the screen.")]
+    [SerializeField] private int readyOffsetX = 0;
+    [Tooltip("HUD pixels up from the bottom of the screen.")]
+    [SerializeField, Min(1)] private int readyFromBottom = 5;
     [SerializeField] private Sprite coinIcon;
     [SerializeField] private Sprite keyIcon;
+    [Tooltip("The metal key, for prison gates.")]
+    [SerializeField] private Sprite metalKeyIcon;
     [Tooltip("The old HUD's pieces, switched off while this one is on.")]
     [SerializeField] private GameObject[] hide;
 
@@ -44,6 +55,9 @@ public class PixelHUD : MonoBehaviour
     private static PixelHUD _instance;
     private PlayerStats _stats;
     private PotionBag _bag;
+    private FirstPersonController _player;
+    private Weapon _readyWeapon;
+    private float _readyLast = 1f, _readyAt = -10f;
 
     private float _scale;
     private int _w, _h;
@@ -93,7 +107,7 @@ public class PixelHUD : MonoBehaviour
     }
 
     // Tuning Backdrop or Backdrop Fade in the Inspector redoes the kept halos.
-    private void OnValidate() { _potionHalo.valid = _coinHalo.valid = _messageHalo.valid = false; _scaled?.Clear(); }
+    private void OnValidate() { _potionHalo.valid = _coinHalo.valid = _messageHalo.valid = _itemHalo.valid = false; _scaled?.Clear(); }
 
     private void OnDestroy()
     {
@@ -168,6 +182,7 @@ public class PixelHUD : MonoBehaviour
             HealthAndArmor();
             Mana();
             CoinsAndKeys();
+            Readiness();
         }
         Potions();
         MessageLine();
@@ -191,9 +206,9 @@ public class PixelHUD : MonoBehaviour
         if (Time.unscaledTime - _lastHit > 0.45f) _lostFrom = Mathf.MoveTowards(_lostFrom, health, Time.unscaledDeltaTime * 0.8f);
         if (_lostFrom < health) _lostFrom = health;
 
-        const int x = 20, w = 104, hh = 9;
+        const int x = 20, w = HealthW, hh = BarH;   // bigger (Alex, 2026-12-31; was 104 x 9)
         int y = _h - 6 - hh;
-        Heart(5, y - 2);
+        Heart(5, y + (hh - 10) / 2);
         Bar(x, y, w, hh, health, _lostFrom - health, RedRamp, false);
         float armor = _stats.Armor / Mathf.Max(1f, _stats.MaxArmor);
         Bar(x, y - 5, w, 3, armor, 0f, SteelRamp, false);
@@ -202,8 +217,39 @@ public class PixelHUD : MonoBehaviour
     private void Mana()
     {
         float mana = _stats.Mana / Mathf.Max(1f, _stats.MaxMana);
-        const int w = 112, hh = 9;
+        const int w = ManaW, hh = BarH;   // as long as the heart and health bar together (was 112 x 9)
         Bar(_w - 6 - w, _h - 6 - hh, w, hh, mana, 0f, BlueRamp, mana >= 0.999f);
+    }
+
+    private const int HealthW = 122, ManaW = 137, BarH = 11;   // two shorter (Alex, 2026-12-31)
+
+    // A small bar under the weapon: fills as the weapon in hand gets ready to fire again, flashes white when it is.
+    // The book's bar is its charge. Weapons that fire faster than about 0.2 s stay full (the starting staff).
+    private void Readiness()
+    {
+        if (!readinessBar) return;
+        if (_player == null) _player = FindAnyObjectByType<FirstPersonController>();
+        if (_player == null || _player.Weapons == null || _player.Weapons.Count == 0) return;
+        int index = _player.CurrentWeaponIndex;
+        if (index < 0 || index >= _player.Weapons.Count) return;
+        var weapon = _player.Weapons[index];
+        if (weapon == null) return;
+        float ready = weapon is MachineGun gun ? gun.Charge / Mathf.Max(1f, gun.MaxCharge)
+            : weapon.FireInterval < 0.2f ? 1f : weapon.CooldownProgress;
+        ready = Mathf.Clamp01(ready);
+        if (weapon != _readyWeapon) { _readyWeapon = weapon; _readyLast = ready; }
+        if (ready >= 0.999f && _readyLast < 0.999f) _readyAt = Time.unscaledTime;
+        _readyLast = ready;
+
+        int w = readyWidth, h = readyHeight;
+        int x = _w / 2 - w / 2 + readyOffsetX, y = _h - readyFromBottom - h;
+        // Styled like the armor bar (Alex, 2026-12-31): the same steel bar, flashing white when it becomes ready.
+        Bar(x, y, w, h, ready, 0f, SteelRamp, false);
+        float flash = Mathf.Clamp01(1f - (Time.unscaledTime - _readyAt) / 0.3f);
+        if (ready >= 0.999f && flash > 0f)
+            for (int j = 0; j < h; j++)
+                for (int i = 0; i < w; i++)
+                    Put(x + i, y + j, Mix(SteelRamp.light, Color.white, flash));
     }
 
     private void Potions()
@@ -225,7 +271,7 @@ public class PixelHUD : MonoBehaviour
             icons.Add(icon);
             if (icon.px != null) width += icon.w + PotionGap;
         }
-        int bottom = _h - 6 - 9 - 6;
+        int bottom = _h - 6 - BarH - 6;
         int x = _w - 6 - Mathf.Max(0, width - PotionGap), left = x, top = bottom;
         int key = list.Count;
         foreach (var k in list) key = key * 31 + (k == null ? 0 : k.name.GetHashCode());
@@ -265,7 +311,7 @@ public class PixelHUD : MonoBehaviour
     {
         var coin = Icon(coinIcon);
         int x = 6;
-        int haloKey = _stats.Score * 397 + _stats.Keys;
+        int haloKey = (_stats.Score * 397 + _stats.KeyCount(KeyKind.Gold)) * 31 + _stats.KeyCount(KeyKind.Metal);
         bool fresh = !_coinHalo.valid || _coinHalo.key != haloKey;
         _marking = fresh;
         if (coin.px != null) { Blit(coin, x, 7, true, 1f); x += coin.w + 4; }
@@ -275,12 +321,33 @@ public class PixelHUD : MonoBehaviour
         _coins.rectTransform.sizeDelta = new Vector2(200 * _scale, 24 * _scale);
         if (fresh) MarkText(_coins);
         x += Mathf.CeilToInt(_coins.preferredWidth / _scale) + 8;
-        var key = Icon(keyIcon);
-        if (key.px != null)
-            for (int i = 0; i < _stats.Keys; i++) { Blit(key, x, 8, true, 1f); x += key.w + 2; }
+        // Keys on their own row under the coins, one icon each, gold first (Alex, 2026-12-31, mockup C).
+        int kx = 6, right = x;
+        foreach (var (icon, held) in new[] { (Icon(keyIcon), _stats.KeyCount(KeyKind.Gold)), (Icon(metalKeyIcon), _stats.KeyCount(KeyKind.Metal)) })
+            if (icon.px != null)
+                for (int i = 0; i < held; i++) { Blit(icon, kx, KeyRowY, true, 1f); kx += icon.w + 2; }
         _marking = false;
-        if (fresh) BuildHalo(_coinHalo, haloKey, 0, 0, x, 28);
+        if (fresh) BuildHalo(_coinHalo, haloKey, 0, 0, Mathf.Max(right, kx), kx > 6 ? KeyRowY + 14 : 28);
         ApplyHalo(_coinHalo, 1f);
+        SpecialItem();
+    }
+
+    private const int KeyRowY = 24;
+
+    // The special item, alone in the top right corner.
+    private readonly HaloLayer _itemHalo = new();
+    private void SpecialItem()
+    {
+        var icon = Icon(_stats.SpecialItem);
+        if (icon.px == null) return;
+        int x = _w - 6 - icon.w, y = 4;
+        int key = _stats.SpecialItem.GetHashCode() * 31 + _w;
+        bool fresh = !_itemHalo.valid || _itemHalo.key != key;
+        _marking = fresh;
+        Blit(icon, x, y, true, 1f);
+        _marking = false;
+        if (fresh) BuildHalo(_itemHalo, key, x - 2, 0, _w - 1, y + icon.h + 2);
+        ApplyHalo(_itemHalo, 1f);
     }
 
     private void MessageLine()

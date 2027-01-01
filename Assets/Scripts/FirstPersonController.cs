@@ -31,6 +31,8 @@ public class FirstPersonController : MonoBehaviour
     public float SprintSpeed = 6.0f;
     public float RotationSpeed = 50.0f;
     public float SpeedChangeRate = 50.0f;
+    [Tooltip("Grip on ice, in m/s of speed gained or lost each second (Alex, 2026-12-29). Steady, like friction, instead of the floor's quick ease: from a sprint you slide about speed²/(2×grip) metres, you turn wide, and a dash carries far.")]
+    public float iceGrip = 3f;
     public bool invertLookY = false;
     public float height = 3f;
     public float extraHeight = 1f;
@@ -76,6 +78,8 @@ public class FirstPersonController : MonoBehaviour
 
 
     [Header("Cinemachine Zoom")]
+    [Tooltip("Aim zoom on right mouse / left trigger. Off (Alex, 2026-12-30): the game is about running around and shooting, not careful long shots, and many boomer shooters don't have it.")]
+    public bool aimZoom = false;
     public float baseFOV = 85f;
     public float weaponFOV = 85f;
     [Tooltip("The amount to add to the base FOV when zoomed. Should be negative.")]
@@ -387,11 +391,13 @@ public class FirstPersonController : MonoBehaviour
             return;
         }
 
+        TickPoison();
+
         // 1. Cache all inputs from the Inputs component once per frame
         _moveInput = _input.move;
         _jumpInput = _input.jump;
         _sprintInput = _input.sprint;
-        _zoomInput = _input.zoom;
+        _zoomInput = aimZoom && _input.zoom;
         _dashInput = _input.dash;
         _attackInput = _input.attack;
         _pushbackInput = _input.kick;
@@ -592,8 +598,11 @@ private void FixedUpdate()
 
 private void OnControllerColliderHit(ControllerColliderHit hit)
     {
+        if (hit.moveDirection.y < -0.5f && hit.collider.TryGetComponent(out Ice _)) _onIceUntil = Time.time + 0.15f;
+
         if (hit.collider.TryGetComponent(out Lava lava)){
-            TouchLava(lava);
+            if (lava.settings.kind == LavaSettings.Kind.Poison) WadePoison(lava);
+            else TouchLava(lava);
             return;
         }
 
@@ -791,12 +800,14 @@ private void Move()
         }
         else{
             float targetSpeed = _sprintInput ? SprintSpeed : MoveSpeed;
+            if (InPoison) targetSpeed *= _poisonPool.settings.wadeSpeed;
             if (_moveInput == Vector2.zero) targetSpeed = 0.0f;
             if (IsFrozen){
                 targetSpeed *= IsStuck ? 0f : Mathf.Lerp(1f, SlowedSpeed, Heaviness);
                 // Stuck to the ground at once, but a jump carries on.
                 if (!IsStuck || !Grounded) changeRate = Mathf.Lerp(SpeedChangeRate, slowedGrip, Heaviness);
             }
+
 
             Vector3 inputDirection = new Vector3(_moveInput.x, 0.0f, _moveInput.y);
             Vector3 relativeDirection = (transform.right * inputDirection.x + transform.forward * inputDirection.z).normalized;
@@ -808,6 +819,9 @@ private void Move()
         if (dashing || _isLockedInLaunch) _shove = Vector3.zero;
         Vector3 currentHorizontalVel = new Vector3(_controller.velocity.x, 0.0f, _controller.velocity.z) - _shoved;
         Vector3 finalHorizontalVel = Vector3.Lerp(currentHorizontalVel, targetHorizontalVel, Time.fixedDeltaTime * changeRate);
+        // Ice: a fixed pull toward the target instead of an ease, so speed bleeds off slowly and evenly.
+        if (OnIce && !dashing && !_isLockedInLaunch && !IsStuck)
+            finalHorizontalVel = Vector3.MoveTowards(currentHorizontalVel, targetHorizontalVel, iceGrip * Time.fixedDeltaTime);
 
         // Combine horizontal and vertical movement for the final move call
         Vector3 finalVelocity = finalHorizontalVel + _shove + Vector3.up * _verticalVelocity;
@@ -856,7 +870,7 @@ private void Move()
     // Looks for a ledge in the direction the player is pushing: a wall close in front, with a flat top
     // within reach and room to stand on it. Works with any ground collider.
     private bool TryStartMantle(){
-        if (!allowMantle || Grounded || IsStuck || _isLockedInLaunch || _moveInput.sqrMagnitude < 0.01f) return false;
+        if (!allowMantle || (Grounded && !InPoison) || IsStuck || _isLockedInLaunch || _moveInput.sqrMagnitude < 0.01f) return false;
         if (_verticalVelocity > 5f) return false; // let a jump do its part first
 
         Vector3 push = (transform.right * _moveInput.x + transform.forward * _moveInput.y).normalized;
@@ -915,6 +929,31 @@ private void Move()
         _cinemachineTargetPitch = _smoothedPitch = 0f;
         _verticalVelocity = 0f;
         _isDashing = _isMantling = _isBouncing = false;
+    }
+
+    // Standing in a poison pool: a sting on stepping in, then poisoned every second while in it and for a few
+    // seconds after, and slowed while walking. Walking into the edge climbs out (TryStartMantle).
+    private float _onIceUntil = -99f;
+    private bool OnIce => Time.time < _onIceUntil && Grounded;
+
+    private Lava _poisonPool;
+    private float _inPoisonUntil = -99f;
+    private bool InPoison => _poisonPool != null && Time.time < _inPoisonUntil;
+
+    private void WadePoison(Lava pool){
+        bool stepIn = !InPoison;
+        _poisonPool = pool;
+        _inPoisonUntil = Time.time + 0.2f;
+        if (!stepIn) return;
+        pool.Splash(transform.position);
+        if (playerStats == null) return;
+        playerStats.TakeDamage(pool.settings.damage, Vector3.up, ScreenFeedback.Kind.Poison);
+    }
+
+    private void TickPoison(){
+        if (!InPoison || playerStats == null) return;
+        // Keeps the poison topped up, so it ticks every second while wading and runs out Linger Seconds after.
+        playerStats.Poison(_poisonPool.settings.tickDamage, _poisonPool.settings.lingerSeconds);
     }
 
     // Hurts, and throws the player back up with full control and a fresh dash, so they can get to safety.

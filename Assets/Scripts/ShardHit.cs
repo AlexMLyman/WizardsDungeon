@@ -185,7 +185,9 @@ public class ShardHit : MonoBehaviour
             {
                 c.vel.y -= Gravity * dt;
                 Vector3 step = c.vel * dt;
-                if (Physics.Raycast(c.pos, step, out RaycastHit h, step.magnitude + 0.03f, Environment, QueryTriggerInteraction.Ignore))
+                // Props like braziers aren't solid to them: they fall through, and so don't sit on an invisible box.
+                if (Physics.Raycast(c.pos, step, out RaycastHit h, step.magnitude + 0.03f, Environment, QueryTriggerInteraction.Ignore)
+                    && SurfaceMarks.Allowed(h.collider))
                 {
                     // Bounce: mirror off the surface, lose some, and slide less along it.
                     Vector3 n = h.normal;

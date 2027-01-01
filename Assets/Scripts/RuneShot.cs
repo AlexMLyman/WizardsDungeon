@@ -91,7 +91,7 @@ public class RuneShot : MonoBehaviour
         bool stamp = Hit == HitLook.Stamp || Hit == HitLook.PopStamp;
         if ((stamp || Hit == HitLook.Spark) && dir.sqrMagnitude > 0f
             && Physics.Raycast(end - dir.normalized * 0.5f, dir.normalized, out RaycastHit hit, 1f, ~0, QueryTriggerInteraction.Ignore)
-            && (stampOn.value & (1 << hit.collider.gameObject.layer)) != 0 && hit.rigidbody == null)
+            && (stampOn.value & (1 << hit.collider.gameObject.layer)) != 0 && hit.rigidbody == null && SurfaceMarks.Allowed(hit.collider))
         {
             wall = hit.normal;
             at = hit.point;

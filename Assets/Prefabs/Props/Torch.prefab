@@ -100,6 +100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 5479142780925455864}
   - component: {fileID: 428601357504884458}
+  - component: {fileID: 6897372571207486255}
   m_Layer: 0
   m_Name: Torch
   m_TagString: Untagged
@@ -122,6 +123,7 @@ Transform:
   m_Children:
   - {fileID: 1232689856659401555}
   - {fileID: 7553030147221048525}
+  - {fileID: 6033393464861774600}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &428601357504884458
@@ -144,9 +146,8 @@ MonoBehaviour:
   flicker: 0.06
   flickerSpeed: 5
   halo: {fileID: 5200903451008754894}
-  flashTime: 0.15
-  flashReach: 1.6
   fadeTime: 0
+  particles: {fileID: 0}
   sprite: {fileID: 2087023090489889484}
   frames:
   - {fileID: -1675015851, guid: d88a6012b9c8bb34f85ca3c6bff53be7, type: 3}
@@ -155,7 +156,79 @@ MonoBehaviour:
   - {fileID: 2073352195, guid: d88a6012b9c8bb34f85ca3c6bff53be7, type: 3}
   - {fileID: 1695983056, guid: d88a6012b9c8bb34f85ca3c6bff53be7, type: 3}
   - {fileID: 1437603309, guid: d88a6012b9c8bb34f85ca3c6bff53be7, type: 3}
-  framesPerSecond: 10
+  framesPerSecond: 7
+--- !u!114 &6897372571207486255
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4160433852061998898}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07affe9b8d79733428d115ac38b2fdff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Lightable
+  startLit: 1
+  glow: {fileID: 428601357504884458}
+  flame: {fileID: 1288541371576977166}
+  sprite: {fileID: 2087023090489889484}
+  unlitSprite: {fileID: 21300000, guid: 04722ee7f6c04fa4a896f9c5d6c56747, type: 3}
+  flareTime: 0.6
+  flareLevel: 2.5
+--- !u!1 &7051738895037255495
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 6033393464861774600}
+  - component: {fileID: 5773028964401048690}
+  m_Layer: 3
+  m_Name: Hitbox
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &6033393464861774600
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7051738895037255495}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5479142780925455864}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &5773028964401048690
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7051738895037255495}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.928, y: 2.194, z: 0.928}
+  m_Center: {x: -0.03125, y: -0.125, z: 0}
 --- !u!1 &8270245843885160842
 GameObject:
   m_ObjectHideFlags: 0
@@ -215,7 +288,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  - {fileID: 2100000, guid: bb9401df8e7ef94468c43f52255e8bde, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

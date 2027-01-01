@@ -1,5 +1,58 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1477720220387237911
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 3036447518442287314}
+  - component: {fileID: 4076314312186274328}
+  m_Layer: 3
+  m_Name: Hitbox
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &3036447518442287314
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1477720220387237911}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2758626185617819509}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &4076314312186274328
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1477720220387237911}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.013, y: 1.709, z: 1.013}
+  m_Center: {x: 0, y: 0.0234375, z: 0}
 --- !u!1 &3488060849231155043
 GameObject:
   m_ObjectHideFlags: 0
@@ -100,6 +153,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2758626185617819509}
   - component: {fileID: 2967389450023679703}
+  - component: {fileID: 4306455102450497993}
   m_Layer: 0
   m_Name: Lantern
   m_TagString: Untagged
@@ -122,6 +176,7 @@ Transform:
   m_Children:
   - {fileID: 8688561134504327194}
   - {fileID: 7393076118715209235}
+  - {fileID: 3036447518442287314}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &2967389450023679703
@@ -144,16 +199,34 @@ MonoBehaviour:
   flicker: 0.06
   flickerSpeed: 5
   halo: {fileID: 5176073323571174564}
-  flashTime: 0.15
-  flashReach: 1.6
   fadeTime: 0
+  particles: {fileID: 0}
   sprite: {fileID: 3733838791374355144}
   frames:
   - {fileID: -408407756, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
   - {fileID: -894335599, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
   - {fileID: 203864167, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
   - {fileID: 1296646847, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
-  framesPerSecond: 10
+  framesPerSecond: 7
+--- !u!114 &4306455102450497993
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4720236961809720588}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07affe9b8d79733428d115ac38b2fdff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Lightable
+  startLit: 1
+  glow: {fileID: 2967389450023679703}
+  flame: {fileID: 3488060849231155043}
+  sprite: {fileID: 3733838791374355144}
+  unlitSprite: {fileID: -436964360, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
+  flareTime: 0.6
+  flareLevel: 2.5
 --- !u!1 &8976264798486467918
 GameObject:
   m_ObjectHideFlags: 0
@@ -213,7 +286,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  - {fileID: 2100000, guid: bb9401df8e7ef94468c43f52255e8bde, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

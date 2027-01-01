@@ -30,6 +30,7 @@ The notes can be stale; check them against the code.
 
 - Anything the player can interact with is in color. Off-white on black means it can't be interacted with. An enemy's color always means something (a zombie's skin shows how tough it is).
 - Fully unlit: no `Light` components.
+- Pixel sizes may be off by one for symmetry (a 33x33 sprite, a part moved a pixel) so that things meant to be centred are.
 - 1-bit environment tiles use the `Custom/EnvironmentTile` shader; `EnvironmentPalette` sets their shared color.
 - WebGL uses the `Mobile` quality level on purpose.
 - Infinite ammo. Mana is the resource, intended for special attacks that aren't built yet.

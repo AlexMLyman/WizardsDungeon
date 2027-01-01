@@ -95,8 +95,9 @@ public class TileTheme : ScriptableObject
     [Header("Ramps")]
     [Tooltip("Walking surface. Four tiles side by side: no rail, left rail, right rail, both rails.")]
     public Material ramp;
-    [Tooltip("Exposed sides. Two tiles wide, rising left to right, and two high, so the bricks " +
-             "match at any height (see Wall Sheet).")]
+    [Tooltip("Exposed sides. Four tiles wide: low and high half rising left to right, then the same with " +
+             "each tile's bricks flipped (used where the ramp climbs to the viewer's left). Two high, so the " +
+             "bricks match at any height. Bricks are the Wall Sheet's own two brick tiles.")]
     public Material rampSide;
 
     [Header("Floor patches")]

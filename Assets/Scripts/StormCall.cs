@@ -286,6 +286,7 @@ public class StormCall : MonoBehaviour
         else ScreenShake.Add(_s.shake * 0.45f);
 
         Vector3 floor = Physics.Raycast(at + Vector3.up * 0.1f, Vector3.down, out RaycastHit f, 5f, _s.surfaces, QueryTriggerInteraction.Ignore) ? f.point : at;
+        Lightable.LightWithin(at, 3f);   // a bolt lights any unlit torch near where it lands (Alex, 2026-12-31)
         _hits[_nextHit] = new Vector4(floor.x, floor.y, floor.z, 0f);
         _hitTimes[_nextHit] = _age;
         _nextHit = (_nextHit + 1) % _hits.Length;

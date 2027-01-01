@@ -302,26 +302,39 @@ public class PlayerStats : MonoBehaviour, IDamageable
     #endregion
 
     #region Keys
+    // One count per kind of key (Alex, 2026-12-31): gold keys open wooden key doors, metal keys open prison gates.
     private int _keys;
+    private readonly int[] _keysByKind = new int[System.Enum.GetValues(typeof(KeyKind)).Length];
 
-    public void AddKey() => SetKeys(_keys + 1);
+    public int KeyCount(KeyKind kind) => _keysByKind[(int)kind];
 
-    /// <summary>False if the player has no key.</summary>
-    public bool UseKey()
+    public void AddKey(KeyKind kind = KeyKind.Gold) { _keysByKind[(int)kind]++; SetKeys(_keys + 1); }
+
+    /// <summary>False if the player has no key of this kind.</summary>
+    public bool UseKey(KeyKind kind = KeyKind.Gold)
     {
-        if (_keys == 0) return false;
+        if (_keysByKind[(int)kind] == 0) return false;
+        _keysByKind[(int)kind]--;
         SetKeys(_keys - 1);
         return true;
     }
 
     /// <summary>Keys don't carry over to another level.</summary>
-    public void DropKeys() => SetKeys(0);
+    public void DropKeys() { System.Array.Clear(_keysByKind, 0, _keysByKind.Length); SetKeys(0); }
 
     private void SetKeys(int keys)
     {
         _keys = keys;
         onKeysChanged.Invoke(_keys);
     }
+    #endregion
+
+    #region Special item
+    /// <summary>The one special item carried (a scroll, for now), shown on the HUD by its icon; null for none.
+    /// What it does isn't decided yet (Alex, 2026-12-31).</summary>
+    public Sprite SpecialItem { get; private set; }
+    public void GiveSpecialItem(Sprite icon) => SpecialItem = icon;
+    public void UseSpecialItem() => SpecialItem = null;
     #endregion
 
     public void UpdateAllUI()
@@ -333,3 +346,6 @@ public class PlayerStats : MonoBehaviour, IDamageable
         onScoreChanged.Invoke(_score);
     }
 }
+
+/// <summary>Kinds of key: each kind of key door takes its own.</summary>
+public enum KeyKind { Gold, Metal }

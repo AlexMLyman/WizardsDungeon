@@ -12,6 +12,8 @@ public class KeyDoor : MonoBehaviour
     [Tooltip("A key sprite, off by default. Shown when the player has no key, and when they use one.")]
     [SerializeField] private Transform keyHint;
     [SerializeField] private float hintTime = 1.2f;
+    [Tooltip("The kind of key it takes: gold for the wooden door, metal for the prison gate.")]
+    [SerializeField] private KeyKind kind = KeyKind.Gold;
 
     private Door _door;
     private Vector3 _hintScale;
@@ -28,7 +30,7 @@ public class KeyDoor : MonoBehaviour
     private void OnTriggerEnter(Collider other)
     {
         if (!_door.IsShut || !other.TryGetComponent(out PlayerStats player)) return;
-        bool opens = player.UseKey();
+        bool opens = player.UseKey(kind);
         if (opens) _door.Open();
         else _door.Rattle();
 

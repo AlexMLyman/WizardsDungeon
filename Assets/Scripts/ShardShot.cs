@@ -124,7 +124,8 @@ public class ShardShot : MonoBehaviour
     {
         Vector3 dir = end - start;
         Vector3 normal = Vector3.zero;
-        if (dir.sqrMagnitude > 1e-6f && Physics.Raycast(end - dir.normalized * 0.3f, dir.normalized, out RaycastHit h, 0.6f, 1 << 3, QueryTriggerInteraction.Ignore))
+        if (dir.sqrMagnitude > 1e-6f && Physics.Raycast(end - dir.normalized * 0.3f, dir.normalized, out RaycastHit h, 0.6f, 1 << 3, QueryTriggerInteraction.Ignore)
+            && SurfaceMarks.Allowed(h.collider))
             normal = h.normal;   // landed on the level, not an enemy
         if (chips > 0 && sprite != null)
             ShardHit.Spawn(end, dir, normal, sprite.sharedMaterial, sprite.gameObject.layer, sprite.sortingLayerID, pixelsPerMeter, _stars, chips, markLife);

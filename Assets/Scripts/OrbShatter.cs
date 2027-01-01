@@ -100,7 +100,8 @@ public class OrbShatter : MonoBehaviour
         {
             normal = hit.normal;
             at = hit.point;   // the surface itself; where the shot stopped can be a little inside it
-            onSurface = (surfaces.value & (1 << hit.collider.gameObject.layer)) != 0 && hit.rigidbody == null;
+            onSurface = (surfaces.value & (1 << hit.collider.gameObject.layer)) != 0 && hit.rigidbody == null
+                        && SurfaceMarks.Allowed(hit.collider);   // not on braziers and the like
         }
         transform.rotation = Quaternion.LookRotation(-normal);   // its forward now goes into the surface
 

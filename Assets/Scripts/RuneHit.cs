@@ -157,7 +157,8 @@ public class RuneHit : MonoBehaviour
                 if (!used) { keep[i] = true; continue; }
                 Vector3 p = t.position + t.right * ((x + 0.5f - s.pivot.x) * _px) + t.up * ((y + 0.5f - s.pivot.y) * _px);
                 bool on = Physics.Raycast(p + _normal * Front, -_normal, out RaycastHit hit, Front + 0.2f, _wallMask, QueryTriggerInteraction.Ignore)
-                          && Mathf.Abs(hit.distance - (Front + StampLift)) < 0.06f && Vector3.Dot(hit.normal, _normal) > 0.9f;
+                          && Mathf.Abs(hit.distance - (Front + StampLift)) < 0.06f && Vector3.Dot(hit.normal, _normal) > 0.9f
+                          && SurfaceMarks.Allowed(hit.collider);
                 keep[i] = on;
                 if (!on) all = false;
             }

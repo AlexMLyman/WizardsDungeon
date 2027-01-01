@@ -35,6 +35,9 @@ public class BlockPalette : ScriptableObject
         [Tooltip("Optional. Makes this block lava: its top is sunk below the floor, and it burns whatever lands in it.")]
         public LavaSettings lava;
 
+        [Tooltip("Makes this block's top slippery ice (Alex, 2026-12-29): level with the floor, but the player keeps sliding on it. How slippery is FirstPersonController's Ice Grip.")]
+        public bool ice;
+
         [Header("Optional per-side overrides")]
         public Material north, east, south, west;
 

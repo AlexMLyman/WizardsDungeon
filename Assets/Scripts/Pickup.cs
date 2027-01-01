@@ -21,6 +21,10 @@ public class Pickup : MonoBehaviour
     [SerializeField] private int scoreAmount = 0;
     [Tooltip("This is a key for a KeyDoor.")]
     [SerializeField] private bool isKey = false;
+    [Tooltip("Which kind of key: gold for wooden key doors, metal for prison gates.")]
+    [SerializeField] private KeyKind keyKind = KeyKind.Gold;
+    [Tooltip("A special item (the scroll, for now): the player carries one, shown by this icon on the HUD. Empty for none.")]
+    [SerializeField] private Sprite specialItem;
     [Tooltip("A potion grenade of this kind (a name in the player's PotionBag), or empty for none.")]
     [SerializeField] private string potion = "";
 
@@ -150,6 +154,7 @@ public class Pickup : MonoBehaviour
         if (armorAmount > 0f && playerStats.HasRoomForArmor()) return true;
         if (manaAmount > 0f && playerStats.HasRoomForMana()) return true;
         if (scoreAmount > 0 || isKey) return true;
+        if (specialItem != null && playerStats.SpecialItem == null) return true;
         if (!string.IsNullOrEmpty(potion) && playerStats.TryGetComponent(out PotionBag bag) && bag.HasRoom(potion)) return true;
         if (curesPoison && playerStats.IsPoisoned) return true;
         return false;
@@ -172,7 +177,13 @@ public class Pickup : MonoBehaviour
 
         if (isKey)
         {
-            playerStats.AddKey();
+            playerStats.AddKey(keyKind);
+            grantedAnything = true;
+        }
+
+        if (specialItem != null && playerStats.SpecialItem == null)
+        {
+            playerStats.GiveSpecialItem(specialItem);
             grantedAnything = true;
         }
 

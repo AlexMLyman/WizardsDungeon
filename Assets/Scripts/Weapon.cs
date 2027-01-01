@@ -109,6 +109,8 @@ public class Weapon : MonoBehaviour
     // fire again). Read by WeaponCooldownAura to drive a "charging up" visual. Virtual so
     // subclasses with their own recovery state (e.g. MachineGun's reload) can report that
     // instead of the base fire-rate cooldown.
+    /// <summary>Seconds between shots; PixelHUD leaves its readiness bar full for weapons quicker than about 0.2 s.</summary>
+    public float FireInterval => fireRate;
     public virtual float CooldownProgress => fireRate > 0f ? Mathf.Clamp01(1f - fireCooldownTimer / fireRate) : 1f;
 
     public virtual void Tick(bool isAttacking, bool wasAttackingLastFrame, Vector2 lookInput, bool isAiming){
@@ -182,7 +184,21 @@ public class Weapon : MonoBehaviour
         Vector3 endPoint;
         System.Action onArrive = null;
 
-        if (Physics.Raycast(origin, direction, out RaycastHit hit, range, _hittableMask))
+        // Torch hitboxes are triggers, so nothing bumps into them: a shot lights the torch and carries on through.
+        Lightable lightable = null;
+        bool found = Physics.Raycast(origin, direction, out RaycastHit hit, range, _hittableMask);
+        for (int pass = 0; found && pass < 4 && hit.collider.isTrigger; pass++)
+        {
+            Lightable l = hit.collider.GetComponentInParent<Lightable>();
+            if (l == null) break;
+            if (lightable == null && !l.IsLit) lightable = l;
+            float gone = hit.distance + 0.01f;
+            found = Physics.Raycast(origin + direction * gone, direction, out hit, range - gone, _hittableMask);
+            if (found) hit.distance += gone;
+        }
+        Lightable toLight = lightable;
+
+        if (found)
         {
             endPoint = hit.point;
 
@@ -202,6 +218,7 @@ public class Weapon : MonoBehaviour
                 {
                     damageable.TakeDamage(finalDamage, hitPoint, direction, force);
                 }
+                if (toLight != null) toLight.Light();
 
                 if (hitRigidbody != null && !hitRigidbody.isKinematic)
                 {
@@ -212,6 +229,7 @@ public class Weapon : MonoBehaviour
         else
         {
             endPoint = origin + direction * range;
+            if (toLight != null) onArrive = toLight.Light;
         }
 
         return (endPoint, onArrive);

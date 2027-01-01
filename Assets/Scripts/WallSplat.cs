@@ -30,6 +30,7 @@ public class WallSplat : MonoBehaviour
     public static void Spawn(Vector3 point, Vector3 normal, float size, Stuffing stuffing, Material material)
     {
         if (Mathf.Max(Mathf.Abs(normal.x), Mathf.Abs(normal.z), normal.y) < 0.99f) return; // only flat walls and floors
+        if (!SurfaceMarks.AllowedAt(point)) return; // not on braziers and the like
         if (normal.y > 0.99f)
         {
             if (Random.value > stuffing.floorMarks) return;

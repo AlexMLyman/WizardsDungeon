@@ -1,5 +1,80 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &1277221325013344760
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1539537690694206282}
+  - component: {fileID: 2959857177757406224}
+  - component: {fileID: 7738858710879374194}
+  m_Layer: 3
+  m_Name: Hitbox
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1539537690694206282
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1277221325013344760}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2967757502453075652}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &2959857177757406224
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1277221325013344760}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.823, y: 2.228, z: 1.823}
+  m_Center: {x: 0, y: 0.645, z: 0}
+--- !u!65 &7738858710879374194
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1277221325013344760}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1.35, y: 1.65, z: 1.35}
+  m_Center: {x: 0, y: 0.645, z: 0}
 --- !u!1 &1804292044817960581
 GameObject:
   m_ObjectHideFlags: 0
@@ -59,7 +134,7 @@ SpriteRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 9dfc825aed78fcd4ba02077103263b40, type: 2}
+  - {fileID: 2100000, guid: bb9401df8e7ef94468c43f52255e8bde, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -207,6 +282,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2967757502453075652}
   - component: {fileID: 8512134346647139937}
+  - component: {fileID: 6575211301092506477}
   m_Layer: 0
   m_Name: Brazier
   m_TagString: Untagged
@@ -229,6 +305,7 @@ Transform:
   m_Children:
   - {fileID: 6757332659499418983}
   - {fileID: 3535177782077643982}
+  - {fileID: 1539537690694206282}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8512134346647139937
@@ -251,9 +328,8 @@ MonoBehaviour:
   flicker: 0.06
   flickerSpeed: 5
   halo: {fileID: 6816585154484250148}
-  flashTime: 0.15
-  flashReach: 1.6
   fadeTime: 0
+  particles: {fileID: 0}
   sprite: {fileID: 3947830483801319058}
   frames:
   - {fileID: -891411633, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
@@ -262,4 +338,23 @@ MonoBehaviour:
   - {fileID: 1670614181, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
   - {fileID: 939715078, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
   - {fileID: 1214759359, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
-  framesPerSecond: 10
+  framesPerSecond: 7
+--- !u!114 &6575211301092506477
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5077284002332644128}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07affe9b8d79733428d115ac38b2fdff, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Lightable
+  startLit: 1
+  glow: {fileID: 8512134346647139937}
+  flame: {fileID: 2667286786454479415}
+  sprite: {fileID: 3947830483801319058}
+  unlitSprite: {fileID: 949825013, guid: a1437d0f053c55044a4ef924fb9925cf, type: 3}
+  flareTime: 0.6
+  flareLevel: 2.5

@@ -413,6 +413,7 @@ public class ElectricBomb : MonoBehaviour
     private void Smash()
     {
         Vector3 mid = _splat + _normal * lift;
+        Lightable.LightWithin(mid, GlassRadius());   // unlit torches catch, as from a fire grenade (Alex, 2026-12-31)
         int n = Physics.OverlapSphereNonAlloc(mid, GlassRadius(), Near, surfaces, QueryTriggerInteraction.Ignore);
         for (int i = 0; i < n; i++)
         {

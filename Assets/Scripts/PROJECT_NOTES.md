@@ -846,6 +846,13 @@ layouts and heights followed after the first playtest.
   splits the sum into four colors, dithered into each other (the user chose this over flat patches, 2026-12-15). The dots are `DITHER_DOT` in
   `Dither.hlsl`, shared with the push ring and the same size as the fight gate's; use it for any new dithered effect in the
   world. They give way to hard edges far away so they don't flicker. Too much black crust reads as safe floor.
+- **Poison pools (2026-12-29)** are the same block: a `LavaSettings` with Kind Poison (`Assets/VoxelEditor/Poison.asset`,
+  palette block `Poison`, symbol `%`, surface `PoisonPool.mat`, splash `PoisonSplash.prefab`). The player wades instead
+  of bouncing (`FirstPersonController.WadePoison`): Damage (5) on stepping in, then `PlayerStats.Poison(Tick Damage 3,
+  Linger Seconds 3)` topped up every frame while in it, so it ticks each second and stops 3 s after leaving (poison alone
+  never kills); walking slowed to Wade Speed (60%); mantling is allowed while standing in it, so walking into the edge
+  climbs out. Enemies are treated exactly as with lava (they avoid it, and sink if knocked in). The shader is `Custom/Lava`
+  with Bubbles above 0 (on flat faces only).
 - Coyote time: `lastGroundedTime` was never set, so it did nothing until 2026-12-15. It now counts for 0.15 s
   after stepping off a ledge, and never after a jump, launch or lava bounce, so it can't give a double jump.
 
@@ -866,6 +873,10 @@ layouts and heights followed after the first playtest.
   door only goes where there's no way round it, with the key on the near side, preferably in a side room or
   somewhere that takes a jump. A doorway never gets two doors, and a locked room never touches the key door.
 - The door art in `Assets/Sprites/doors` is cut from or drawn to match 32 Rogues.
+- **Kinds of key (2026-12-31):** `KeyKind` Gold or Metal. `PlayerStats` counts each (`KeyCount`, `AddKey(kind)`, `UseKey(kind)`); `Pickup` has Key Kind; `KeyDoor` has Kind. Gold opens the wooden `KeyDoor`, metal opens the prison gate, **`GateDoor`** (prefab: KeyDoor with `gate_leaf.png` from `ClaudeNotes/mockups/puzzle_doors/gate33.py`, the 32 Rogues cell door with see-through bars in greys and its lock plate in the metal key's blue, in the torch door's grey frame). Prefabs `MetalKey` and `Scroll` are copies of `Key`. **Special item:** `Pickup` Special Item (a sprite) gives the player one carried special item (`PlayerStats.SpecialItem`, one at a time; what it does isn't decided). **HUD (mockup C):** keys on their own row under the coins, gold then metal, one icon each (`PixelHUD` Metal Key Icon); the special item alone in the top right. The Arena has a test gate at (10.5, 0, 10.5), a gold key, a metal key, a scroll and a `BarrelDark`.
+- **Bars and readiness (2026-12-31):** `PixelHUD` health bar 122x11 (was 104x9), mana 137x11 (Alex: a couple of pixels shorter) (was 112x9). A readiness bar (40x3, bottom middle, under the weapon, drawn with the same `Bar` and steel ramp as the armor bar) fills as the weapon in hand readies and flashes white when ready; the book's shows its charge; weapons firing faster than 0.2 s stay full. Tunable under Readiness bar. `Weapon.FireInterval` exposes the fire rate for it.
+- **Barrels (2026-12-31):** the barrel in `tiles.png` is recolored in the chest's colors (light orange, grey-violet bands); a darker second barrel, `BarrelDark` (`props/barrel_dark.png`), is in the Dressing tool. From `ClaudeNotes/mockups/puzzle_doors/barrel.py`; the original sheet is in `originals/`. Alex: maybe later each drops different pickups (one health, one something else).
+- **`TorchDoor`** (2026-12-31; prefabs `TorchDoor` for 2 torches, `TorchDoor1`, `TorchDoor3`): the key door's prefab in greys, 33x33 so its plate sits dead centre, with an iron plate of one socket per torch. Drag the torches (any `Lightable`) into its `torches` list. Each one lit pops a flame into the next socket (`FlameProp`, so it takes the level's flame color; a front and a back sprite per socket); when all are lit it opens 0.5 s later. Walking into it while locked rattles it. Torches that start lit count at once. Sprites come from `ClaudeNotes/mockups/puzzle_doors/torchdoor33.py`. The Arena has a freestanding one, `TorchDoor (test)`, opened by the unlit test brazier and lantern.
 
 ## Food and the antidote (2026-12-16)
 
@@ -1256,7 +1267,8 @@ scattered at random all looked bad. Keep placement rule-based.
 - **Room height** can vary. An optional `[HEIGHT]` section in a text map lowers the ceiling per cell,
   in blocks; by hand, place blocks on an upper layer. Brick courses follow the block's y, so walls
   line up across height changes.
-- **Ramps**: exposed sides use `ramp_side`; faces against walls, floors or a parallel ramp are
+- **Ramps**: exposed sides use `ramp_side`, built from the wall sheet's two brick tiles (Alex, 2026-12-29) so its courses match the wall beside it. It keeps the original's slope edge (`ramp4.py`) and is four tiles wide: the second pair has each tile's bricks flipped. The side's texture runs the way the ramp climbs, while walls run left to right as you face them, so a ramp climbing to the viewer's left showed mirrored bricks that could never meet the wall's joints; `AddRampFaces` now picks the flipped pair there. Tried and dropped: only whole bricks (a black band that read as a hole), bricks cut along the slope, and a white coping stripe (jagged in game). The old Kenney-style side didn't match the redrawn walls. Window pieces had a pass that merges brick slivers under 3 px beside their frames. A second pass (`doubles.py`) closes 2 px black gaps: where the frame's 1 px ring met a brick joint or mortar line, the brick grows 1 px toward the frame, so it reads frame, one black pixel, brick. Only gaps 2+ px long; the round pieces (rows 18-19, 46-49, 78-81) and the full-width Gate and Drain (26-29) are left alone because growing bricks round a circle left spikes, and on the gate it notched the brick by its top corner. The gate's 1 px edge columns can't match the bricks either way: a sliver or a double black, and the sliver looked better. The last 1 px offset at the ramp's join (Alex, 2026-12-30) was `UvInset`: 0.0002 in UV is 0.4 px at each edge of the 2048-tall wall sheet, so walls drew 15.2 of their 16 rows over a block, 5% taller than the ramp side, and the brick lines drifted apart up the join. Now 0.00002 (0.04 px); every voxel scene was rebuilt, and walls are 5% shorter bricks than before. Both scripts are in `ClaudeNotes/mockups/bricks/`.
+  Exposed sides: faces against walls, floors or a parallel ramp are
   skipped, so ramps can run between walls. Parallel ramps join into one wide ramp. Pillars and
   windows are left out where a ramp would cut through them.
 - Floor tiles appear mirrored east-west from above: a texture's left side faces **east**. That is why
@@ -1288,6 +1300,41 @@ torch color on `EnvironmentPalette` unless `ownColor` is on. `radius` 0 gives a 
 - **Other impacts** stay lit while their particles last (`particles` field); weapon hits use `fadeTime`. The
   newest impact takes over the light of any within 1 m, so rapid fire doesn't use up the lights.
 - `Level` dims a light and its halo together. The Phantom's charge-up uses it.
+
+## Flame color per level and unlit torches (2026-12-30)
+
+- **Flame color:** `EnvironmentPalette.flame` picks Orange, Eerie Blue, Hellish Red, Ghostly Green or Custom. The
+  three prop prefabs draw with `FlameProp.mat` (`Custom/FlameProp`), which swaps eleven exact colors (flame
+  flame, two glow shades, torch wood light and dark, five metal shades, bright core) for the look's own: wood and metal are
+  tinted toward the flame (Alex chose this over recoloring the flame only, or one darker brown;
+  `ClaudeNotes/mockups/puzzle_doors/flames.png`). Matching is exact in sRGB, so the sprites need point filtering
+  and no compression. The look also sets the torch light (`_GlowColor`); `glowColor` is used only for Custom.
+  Picking Custom fills `customFlame` from the look it was on. Pixels in other colors (the brazier's coals, the
+  lamp's glass) are left alone.
+- **Three-tone flames (2026-12-31):** the pack's orange glow pixels stay glow, its yellow flame stays the flame, and
+  a small bright core (a new key color, 255/255/230, the 11th swap) is drawn into the torch frames (`props/torch.png`)
+  and the lit brazier frames (row 2 of `32_rogues/animated-tiles.png`) by
+  `ClaudeNotes/mockups/puzzle_doors/threetone.py`, from the originals in `originals/` there. The core is about a third
+  of the flame, low down; the brazier's runs 3 px further down, to the coals, with
+  the two end pixels of its bottom row left flame-colored so it tapers. Every core has at least 2 pixels. The lamps get only a few core pixels (15% of
+  the flame, row 8 of the sheet), at Alex's request. A first try that turned the flame's edge into glow color was dropped.
+- **Unlit torches:** `Lightable` on the Torch, Brazier and Lantern prefabs. Untick `startLit` on an instance.
+  While unlit, its `GlowSource` is off, the Flame child (halo) is hidden and the sprite shows the unlit frame
+  (`props/torch_unlit.png`, a stand-in charred head for Alex to redraw; `animated-tiles_0` and `_21` from the pack).
+  Player shots light it: `Weapon.ResolveHitscan` looks for a `Lightable` on what the ray hit, so it needs the
+  `Hitbox` child (BoxCollider, Environment layer), a trigger so nothing bumps into it (Alex). The ray passes
+  through a torch's trigger and goes on to what is behind, lighting the torch as well; enemy shots don't light it.
+  Hitboxes are about 35% bigger than the drawn pixels, to be easy to hit. Fire grenades light every one within the
+  fireball (`FireBlast` calls `Lightable.LightWithin`), the storm staff's bombs every one inside their sphere
+  (`ElectricBomb.Smash`), and its special's bolts any within 3 m of where they land (`StormCall.Land`). It flares (`flareLevel`, `flareTime`) and stays lit.
+  `Lit` is the event puzzle doors will listen to.
+- **No marks on props (2026-12-31):** enemy goop and shot residue go only on the level. `SurfaceMarks` says whether a
+  collider may take marks (not if it belongs to a `Lightable`); `WallSplat.Spawn`, the staff's splat (`OrbShatter`), the book's rune stamp (`RuneShot`,
+  `RuneHit`) and the amulet's mark (`ShardShot`) check it, and the amulet's chips fall through props instead of
+  bouncing or resting on them.
+- **Flame speed:** the three prefabs' `framesPerSecond` went from 10 to 7 (Alex, 2026-12-31).
+- **Arena test setup:** flame look Eerie Blue; the four torches nearest the player start start unlit; test props
+  named `(lit test)` / `(unlit test)`: braziers at (16.5, 16.5), (12.5, 16.5), (19.5, 13.5) and lamps on the south wall.
 
 ## Layers
 

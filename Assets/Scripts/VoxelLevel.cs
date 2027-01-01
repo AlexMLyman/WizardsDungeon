@@ -150,6 +150,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     public int GetBlock(Vector3Int p) => map.TryGetValue(p, out var b) ? b : -1;
     public bool IsLava(Vector3Int p) => LavaAt(p) != null;
     private LavaSettings LavaAt(Vector3Int p) => palette != null && map.TryGetValue(p, out var b) ? palette.Get(b)?.lava : null;
+    private bool IceAt(Vector3Int p) => palette != null && map.TryGetValue(p, out var b) && palette.Get(b) is { ice: true };
 
     public bool SetBlock(Vector3Int p, int block)
     {
@@ -435,7 +436,10 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
 
     private static readonly Rect FullTile = new Rect(0f, 0f, 1f, 1f);
     private const float BrickTile = 1f / TileTheme.BrickCycle; // one tile of a texture that covers the cycle
-    private const float UvInset = 0.0002f; // stay off the tiles above and below in a shared texture
+    // Stay off the tiles above and below in a shared texture, by a sliver of a texel. It was 0.0002, which in
+    // the 2048-tall wall sheet is 0.4 px at each edge: walls drew 15.2 of their 16 rows over a block, 5% taller
+    // than the ramp side, so brick lines drifted apart where they met (Alex, 2026-12-30).
+    private const float UvInset = 0.00002f;
 
     // ---- lava ----
 
@@ -704,6 +708,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
     {
         Vector3Int next = p + side;
         if (map.ContainsKey(next) && !IsLava(next) && (!map.ContainsKey(next + d) || IsLava(next + d))) return; // the wall carries on
+        if (RampSideCarriesOn(p, d, side, along)) return;
         const float px = 1f / 16f, lift = 0.003f;
         var black = new Rect(0.25f, 1f - 0.75f / TileTheme.SheetRows, 0.5f, 0.5f / TileTheme.SheetRows);
         Vector3 middle = CellToLocalCenter(p) + (Vector3)d * (cellSize * 0.5f + lift)
@@ -716,6 +721,18 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         u += u.normalized * lift;
         v += v.normalized * lift;
         b.AddQuad(middle - u - v, middle + u - v, middle + u + v, middle - u + v, d, 0, black);
+    }
+
+    // A ramp's side carries the wall on at full height where the ramp's high end meets it, in the same
+    // plane, so no end line there: the bricks run straight on.
+    private bool RampSideCarriesOn(Vector3Int p, Vector3Int d, Vector3Int side, Vector3Int along)
+    {
+        if (along != Vector3Int.up) return false;
+        Vector3Int next = p + side;
+        if (!RampFills(next, out var anchor, out var climb)) return false;
+        if (next != anchor + climb || side != -climb) return false; // only beyond the high end
+        if (map.ContainsKey(next + d) || RampFills(next + d, out _, out _)) return false; // that side isn't exposed
+        return true;
     }
 
     // How many more exposed wall faces continue from p in one direction. Floor and ceiling slabs
@@ -822,15 +839,22 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
         // Everything below is skipped where a wall, floor or second ramp already covers it.
         Material sideMat = theme != null && theme.rampSide != null ? theme.rampSide : bt.Side(BlockPalette.Facing.North);
         if (sideMat == null) return;
-        float v = theme != null && theme.rampSide != null ? TileTheme.BrickVersion(a.y) * BrickTile : 0f;
-        float vh = theme != null && theme.rampSide != null ? BrickTile : 1f;
-        Rect lowHalf = new Rect(0f, v + UvInset, 0.5f, vh - 2f * UvInset);
-        Rect highHalf = new Rect(0.5f, v + UvInset, 0.5f, vh - 2f * UvInset);
+        bool themed = theme != null && theme.rampSide != null;
+        float v = themed ? TileTheme.BrickVersion(a.y) * BrickTile : 0f;
+        float vh = themed ? BrickTile : 1f;
+        // The themed side is four tiles wide: low and high half, then the same with each tile's bricks
+        // flipped. Its texture runs the way the ramp climbs, but walls run left to right as you face them,
+        // so where the ramp climbs to the viewer's left the flipped bricks line up with the wall beside it.
+        float hw = themed ? 0.25f : 0.5f;
 
         for (int e = 0; e < 2; e++)
         {
             Vector3Int outward = e == 0 ? -side : side;
             if (HasTwin(a, dir, outward)) continue;
+            bool flipped = themed && Vector3.Dot((Vector3)climb, Vector3.Cross(Vector3.up, (Vector3)outward)) < 0f;
+            float u0 = flipped ? 0.5f : 0f;
+            Rect lowHalf = new Rect(u0, v + UvInset, hw, vh - 2f * UvInset);
+            Rect highHalf = new Rect(u0 + hw, v + UvInset, hw, vh - 2f * UvInset);
             Vector3 low = e == 0 ? l0 : l1, far = e == 0 ? b0 : b1, top = e == 0 ? t0 : t1;
             Vector3 midBottom = low + halfRun, midTop = (low + top) * 0.5f;
             if (!map.ContainsKey(a + outward))
@@ -890,7 +914,8 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
                 if (visited.Contains(p)) continue;
                 int len = 0;
                 LavaSettings lava = LavaAt(p);
-                for (var q = p; map.ContainsKey(q) && LavaAt(q) == lava; q.x++)
+                bool ice = IceAt(p);
+                for (var q = p; map.ContainsKey(q) && LavaAt(q) == lava && IceAt(q) == ice && !visited.Contains(q); q.x++)
                 {
                     visited.Add(q);
                     len++;
@@ -946,6 +971,7 @@ public class VoxelLevel : MonoBehaviour, ISerializationCallbackReceiver
             (p.z + 0.5f) * cellSize);
         go.AddComponent<BoxCollider>().size = new Vector3(lenX * cellSize, height, cellSize);
         if (lava != null) go.AddComponent<Lava>().settings = lava;
+        else if (IceAt(p)) { go.name = $"Ice_{p.x}_{p.y}_{p.z}"; go.AddComponent<Ice>(); }
         go.isStatic = true;
     }
 
