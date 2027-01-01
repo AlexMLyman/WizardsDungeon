@@ -2,6 +2,14 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
+## 2027-01-01: Buttons, and a level to test everything in
+
+First day of the year. The weapon-ready bar under the weapon was too loud once it looked like the armor bar, so it's dimmer now, and the health and mana bars are a couple of pixels shorter.
+
+Then the next kind of lock. The Kenney lever and rune ring didn't match the 32 Rogues art at all, so the button is the 32 Rogues pressure plate put on the wall, with a grey rim to match the doors. I tried runes on it, but plain looked better. You shoot it. At first the pressed one was brighter than the unpressed one, which is backwards, so now it flashes white, swells a little, and stays dark and pushed in. Its door doesn't use a flame in the socket like the torch door does; it gets a little blue light instead.
+
+Instead of piling every test into the Arena, there's now a Halls level: a corridor with rooms off it, one for each thing. You start with the gold key. The key door opens a lava room with the metal key past the lava. The metal key opens the prison gate to a poison room with the scroll in it. Two braziers in the hall open the torch door. The button opens a room with one of every enemy. The first version was funny: it looked right but still had the Arena's collisions, so you bumped into walls that weren't there and walked through ones that were. Then the enemies were buried up to their waists. Both fixed, and the torches are back to orange and mana isn't infinite here.
+
 ## 2026-12-31: Poison, bricks, torches and locked doors
 
 With the weapons mostly done, it was time for the to-do list.

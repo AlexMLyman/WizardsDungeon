@@ -1,0 +1,171 @@
+using System.Collections.Generic;
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+// Temporary: makes Assets/Scenes/Halls.unity, a test level of halls and rooms showing off each door and hazard
+// (Alex, 2027-01-01). A copy of the Arena (player, weapons, HUD, palettes), with a new voxel layout and contents.
+public static class HallsSetup
+{
+    // Row 0 = north. '#' wall, '.' open, 'L' lava floor, 'P' poison floor, doorways (wall above, door in them):
+    // K gold key door, G gate (metal key), T torch door (two braziers), B button door, O open doorway.
+    static readonly string[] Map =
+    {
+        "###############",
+        "#....#...#....#",
+        "#....#...#....#",
+        "#....#...#....#",
+        "#....B...O....#",
+        "######...######",
+        "#....#...#....#",
+        "#..PP#...#....#",
+        "#..PP#...#....#",
+        "#....G...T....#",
+        "######...######",
+        "#....#...#.L..#",
+        "#....#...#.L..#",
+        "#....#...#.L..#",
+        "#....O...K.L..#",
+        "######...######",
+        "####.......####",
+        "####.......####",
+        "####.......####",
+        "####.......####",
+        "###############",
+    };
+    const int Bricks = 0, Floor = 1, Ceiling = 2, Lava = 3, Poison = 4, Height = 2;
+
+    static VoxelLevel lvl; static Transform contents; static UnityEngine.SceneManagement.Scene scene;
+    static int H => Map.Length;
+    static Vector3Int Cell(int col, int row) => new Vector3Int(col, 0, H - 1 - row);
+    static Vector3 Centre(int col, int row) => lvl.transform.TransformPoint(new Vector3((col + 0.5f) * lvl.cellSize, 0f, (H - 1 - row + 0.5f) * lvl.cellSize));
+    static GameObject P(string path) => AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/" + path + ".prefab");
+    static GameObject Put(string prefab, Vector3 at, float yaw, string name)
+    {
+        var go = (GameObject)PrefabUtility.InstantiatePrefab(P(prefab), scene);
+        go.name = name; go.transform.SetParent(contents, true);
+        go.transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
+        return go;
+    }
+    static void Set(Object o, string prop, System.Action<SerializedProperty> f)
+    {
+        var so = new SerializedObject(o); f(so.FindProperty(prop)); so.ApplyModifiedPropertiesWithoutUndo();
+    }
+
+    public static void Run()
+    {
+        const string path = "Assets/Scenes/Halls.unity";
+        AssetDatabase.DeleteAsset(path);
+        AssetDatabase.CopyAsset("Assets/Scenes/Arena.unity", path);
+        scene = EditorSceneManager.OpenScene(path);
+        lvl = Object.FindFirstObjectByType<VoxelLevel>();
+        var waves = lvl.GetComponent<ArenaWaves>(); if (waves != null) Object.DestroyImmediate(waves);
+        foreach (var r in scene.GetRootGameObjects())
+            if (r.GetComponent<Pickup>() != null) Object.DestroyImmediate(r);
+        foreach (var n in new[] { "[Contents]", "[Rooms]" })
+        {
+            var t = lvl.transform.Find(n);
+            for (int i = t.childCount - 1; i >= 0; i--) Object.DestroyImmediate(t.GetChild(i).gameObject);
+        }
+        contents = lvl.transform.Find("[Contents]");
+        foreach (var e in Object.FindObjectsByType<Enemy>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Object.DestroyImmediate(e.gameObject);
+
+        // The blocks.
+        lvl.ClearBlocks();
+        var doors = new List<(char kind, int col, int row)>();
+        for (int r = 0; r < H; r++)
+            for (int c = 0; c < Map[r].Length; c++)
+            {
+                char ch = Map[r][c]; var p = Cell(c, r);
+                lvl.SetBlock(p + Vector3Int.down, ch == 'L' ? Lava : ch == 'P' ? Poison : Floor);
+                lvl.SetBlock(p + Vector3Int.up * Height, Ceiling);
+                if (ch == '#') for (int y = 0; y < Height; y++) lvl.SetBlock(p + Vector3Int.up * y, Bricks);
+                else if ("KGTBO".IndexOf(ch) >= 0) { for (int y = 1; y < Height; y++) lvl.SetBlock(p + Vector3Int.up * y, Bricks); doors.Add((ch, c, r)); }
+            }
+        lvl.Bake();   // surface AND colliders (RebuildSurface alone left the Arena's colliders behind)
+
+        // Doors: all in the corridor's side walls, so they face along x.
+        Lightable Unlit(string prefab, Vector3 at, string name)
+        {
+            var go = Put(prefab, at, 0, name); var l = go.GetComponent<Lightable>();
+            Set(l, "startLit", p => p.boolValue = false); return l;
+        }
+        foreach (var (kind, col, row) in doors)
+        {
+            Vector3 at = Centre(col, row);
+            switch (kind)
+            {
+                case 'K': Put("KeyDoor", at, 90, "Key Door (lava room)"); break;
+                case 'G': Put("GateDoor", at, 90, "Gate (poison room)"); break;
+                case 'T':
+                {
+                    var d = Put("TorchDoor", at, 90, "Torch Door (flame room)");
+                    var a = Unlit("Props/Brazier", Centre(8, row - 1) + new Vector3(0.6f, 0, 0), "Brazier (for torch door) 1");
+                    var b = Unlit("Props/Brazier", Centre(8, row + 1) + new Vector3(0.6f, 0, 0), "Brazier (for torch door) 2");
+                    Set(d.GetComponent<TorchDoor>(), "torches", p => { p.arraySize = 2; p.GetArrayElementAtIndex(0).objectReferenceValue = a; p.GetArrayElementAtIndex(1).objectReferenceValue = b; });
+                    break;
+                }
+                case 'B':
+                {
+                    var d = Put("ButtonDoor1", at, 90, "Button Door (fight room)");
+                    // on the corridor wall just south of the door, facing east into the corridor
+                    Vector3 face = Centre(col, row + 1) + new Vector3(lvl.cellSize * 0.5f, 1.4f, 0);
+                    var btn = (GameObject)PrefabUtility.InstantiatePrefab(P("Props/Button"), scene);
+                    btn.name = "Button (for button door)"; btn.transform.SetParent(contents, true);
+                    btn.transform.SetPositionAndRotation(face, Quaternion.LookRotation(Vector3.left, Vector3.up));
+                    Set(d.GetComponent<TorchDoor>(), "torches", p => { p.arraySize = 1; p.GetArrayElementAtIndex(0).objectReferenceValue = btn.GetComponent<Lightable>(); });
+                    break;
+                }
+            }
+        }
+
+        // Start room (rows 16-19): the gold key, some potions.
+        Vector3 up = Vector3.up * 0.81f;
+        Put("Key", Centre(7, 16) + up, 0, "Gold Key");
+        Put("HealthPotion", Centre(5, 18) + up, 0, "Health Potion");
+        Put("ManaPotion", Centre(9, 18) + up, 0, "Mana Potion");
+        Put("FirePotion", Centre(5, 17) + up, 0, "Fire Potion");
+        Put("IcePotion", Centre(9, 17) + up, 0, "Ice Potion");
+        Put("PoisonPotion", Centre(9, 16) + up, 0, "Poison Potion");
+        // Dressing room (west, open doorway, rows 11-14): every prop, lit.
+        Put("Props/Barrel", Centre(1, 11), 0, "Barrel");
+        Put("Props/BarrelDark", Centre(2, 11), 0, "Barrel Dark");
+        Put("Props/Chest", Centre(3, 11), 0, "Chest");
+        Put("Props/Pot", Centre(1, 13), 0, "Pot");
+        Put("Props/Pot", Centre(1, 14), 0, "Pot");
+        Put("Props/Brazier", Centre(4, 12), 0, "Brazier (lit)");
+        Put("Props/Lantern", Centre(2, 14) + new Vector3(0, 2.4f, -1.2f), 0, "Lantern (lit)");
+        // Lava room (east, gold key door): a lava stripe, the metal key beyond it.
+        Put("MetalKey", Centre(13, 12) + up, 0, "Metal Key");
+        Put("SmallHealthPotion", Centre(13, 14) + up, 0, "Small Health Potion");
+        // Poison room (west, gate): a poison pool, the scroll beyond it.
+        Put("Scroll", Centre(1, 7) + up, 0, "Scroll");
+        Put("Props/Barrel", Centre(1, 9), 0, "Barrel");
+        // Flame room (east, torch door): unlit torches to light, a reward.
+        Unlit("Props/Brazier", Centre(11, 7), "Brazier (unlit, for fun)");
+        Unlit("Props/Brazier", Centre(13, 7), "Brazier (unlit, for fun)");
+        Put("Props/Chest", Centre(12, 6), 0, "Chest");
+        Put("CoinBag", Centre(12, 8) + up, 0, "Coin Bag");
+        // Fight room (west, button door): one of each enemy.
+        string[] enemies = { "Zombie", "GoblinKnife", "GoblinClub", "GoblinMage", "Phantom" };
+        for (int i = 0; i < enemies.Length; i++)
+        {
+            var e = (GameObject)PrefabUtility.InstantiatePrefab(P(enemies[i]), scene);
+            e.name = enemies[i]; e.transform.position = Centre(1 + (i % 4), 1 + (i / 4) * 2) + Vector3.up * P(enemies[i]).transform.position.y;   // the prefab's height, as ArenaWaves spawns them
+        }
+        Put("HealthPotion", Centre(12, 2) + up, 0, "Health Potion");   // the spare room (north east, open): free for the next features
+
+        // The player starts at the south of the start room, facing north.
+        var player = Object.FindFirstObjectByType<FirstPersonController>().transform;
+        Vector3 start = Centre(7, 19) + Vector3.up * 0.05f;
+        Vector3 delta = start - player.position;
+        player.SetPositionAndRotation(start, Quaternion.identity);
+        var cam = GameObject.Find("MainCamera"); if (cam != null) cam.transform.position += delta;
+
+        // Normal orange flames and real mana here (Alex, 2027-01-01).
+        foreach (var ep in Object.FindObjectsByType<EnvironmentPalette>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Set(ep, "flame", p => p.enumValueIndex = (int)EnvironmentPalette.FlameLook.Orange);
+        Set(Object.FindFirstObjectByType<PlayerStats>(), "alwaysFullMana", p => p.boolValue = false);
+        Debug.Log($"CI halls: {lvl.BlockCount} blocks, doors {doors.Count}, start {start}");
+        EditorSceneManager.SaveScene(scene);
+    }
+}

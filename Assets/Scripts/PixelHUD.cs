@@ -50,6 +50,8 @@ public class PixelHUD : MonoBehaviour
     private struct Ramp { public Color32 light, mid, dark, trough; }
     private static readonly Ramp RedRamp = new() { light = new(255, 120, 110, 255), mid = new(204, 36, 44, 255), dark = new(120, 16, 28, 255), trough = new(92, 26, 34, 255) };
     private static readonly Ramp BlueRamp = new() { light = new(150, 190, 255, 255), mid = new(56, 110, 226, 255), dark = new(28, 56, 150, 255), trough = new(30, 44, 104, 255) };
+    // The readiness bar's steel: the armor's ramp at about half brightness.
+    private static readonly Ramp QuietSteelRamp = new() { light = new(120, 126, 136, 255), mid = new(84, 92, 106, 255), dark = new(56, 62, 74, 255), trough = new(30, 33, 40, 255) };
     private static readonly Ramp SteelRamp = new() { light = new(230, 238, 246, 255), mid = new(150, 168, 190, 255), dark = new(88, 100, 120, 255), trough = new(64, 72, 86, 255) };
 
     private static PixelHUD _instance;
@@ -243,13 +245,14 @@ public class PixelHUD : MonoBehaviour
 
         int w = readyWidth, h = readyHeight;
         int x = _w / 2 - w / 2 + readyOffsetX, y = _h - readyFromBottom - h;
-        // Styled like the armor bar (Alex, 2026-12-31): the same steel bar, flashing white when it becomes ready.
-        Bar(x, y, w, h, ready, 0f, SteelRamp, false);
+        // Styled like the armor bar (Alex, 2026-12-31), but dimmer and with no shine, so it stays quiet (Alex: "too
+        // conspicuous"); it flashes white when it becomes ready.
+        Bar(x, y, w, h, ready, 0f, QuietSteelRamp, false, false);
         float flash = Mathf.Clamp01(1f - (Time.unscaledTime - _readyAt) / 0.3f);
         if (ready >= 0.999f && flash > 0f)
             for (int j = 0; j < h; j++)
                 for (int i = 0; i < w; i++)
-                    Put(x + i, y + j, Mix(SteelRamp.light, Color.white, flash));
+                    Put(x + i, y + j, Mix(QuietSteelRamp.light, Color.white, flash * 0.6f));
     }
 
     private void Potions()
@@ -399,7 +402,7 @@ public class PixelHUD : MonoBehaviour
     // A bar as pixel art: a black outline with its corners cut, a trough with a dither in it, and the fill shaded in
     // rows (lit top, a dithered step down to the shadow at the bottom) ending in a slanted, lit edge. Lost: a pale
     // chunk after the fill. Ready: a glint sweeping along it and the outline lit in its color.
-    private void Bar(int x, int y, int w, int h, float frac, float lost, Ramp ramp, bool ready)
+    private void Bar(int x, int y, int w, int h, float frac, float lost, Ramp ramp, bool ready, bool shine = true)
     {
         Color32 rim = ready ? (Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f ? ramp.light : ramp.mid) : Black;
         Fill(x - 1, y - 2, w + 2, 1, rim); Fill(x - 1, y + h + 1, w + 2, 1, rim);
@@ -427,7 +430,7 @@ public class PixelHUD : MonoBehaviour
             if (end > 0) Put(x + end - 1, y + j, ramp.light);
             for (int i = Mathf.Max(0, end); i < end + pale && i < w; i++) Put(x + i, y + j, ((i + j) & 1) == 0 || j < h / 2 ? Pale : ramp.trough);
         }
-        if (fill > 3) { Put(x + 1, y + 1, Color.white); Put(x + 2, y + 1, Color.white); }   // a shine at the start
+        if (shine && fill > 3) { Put(x + 1, y + 1, Color.white); Put(x + 2, y + 1, Color.white); }   // a shine at the start
 
         if (ready)
         {

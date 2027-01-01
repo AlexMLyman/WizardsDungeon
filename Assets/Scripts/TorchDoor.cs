@@ -9,7 +9,7 @@ using UnityEngine;
 [RequireComponent(typeof(Door))]
 public class TorchDoor : MonoBehaviour
 {
-    [Tooltip("The torches, braziers or lanterns that open it. Drag them in from the scene.")]
+    [Tooltip("The torches, braziers, lanterns or wall buttons that open it. Drag them in from the scene.")]
     [SerializeField] private Lightable[] torches;
     [Tooltip("The socket flames on the leaf, left to right, one per torch. Both faces of the door: a front and a back flame share an index by being children of one object.")]
     [SerializeField] private GameObject[] sockets;
