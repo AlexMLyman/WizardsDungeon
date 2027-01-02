@@ -15,7 +15,7 @@ public class BodyChunk : MonoBehaviour
     private State _state;
     private Vector3 _position, _velocity, _normal = Vector3.up, _shove, _scale;
     private float _radius, _reach, _gravity, _roll, _spin, _yaw, _lie, _sunk, _late, _lift;
-    private bool _rolls, _flat;
+    private bool _rolls, _flat, _upright;
     private int _splats, _marks;
     private LayerMask _level;
     private Stuffing _stuffing;
@@ -24,8 +24,9 @@ public class BodyChunk : MonoBehaviour
     private SpriteRenderer[] _renderers;
 
     public void Setup(List<Sprite> sprites, Rect area, SpriteRenderer source, Vector3 position, Vector3 velocity, float gravity,
-        bool rolls, LayerMask level, Stuffing stuffing)
+        bool rolls, LayerMask level, Stuffing stuffing, bool upright = false)
     {
+        _upright = upright;
         _camera = Camera.main != null ? Camera.main.transform : transform;
         _scale = source.transform.lossyScale;
         _position = position;
@@ -40,6 +41,11 @@ public class BodyChunk : MonoBehaviour
         _spin = Random.Range(200f, 620f) * (Random.value < 0.5f ? -1f : 1f) / (1f + sprites.Count * 0.35f); // big chunks turn slower
         _reach = Mathf.Max(area.width, area.height) * 0.5f * _scale.x;
         _radius = rolls ? _reach : Mathf.Clamp(Mathf.Min(area.width, area.height) * 0.5f * _scale.x, 0.12f, 0.35f);
+        if (upright)
+        {
+            _roll = _spin = 0f;
+            _radius = area.height * 0.5f * _scale.y; // sits on its bottom edge
+        }
         _lift = 0.03f + _count++ % 16 * 0.006f; // so pieces lying over each other don't flicker
 
         foreach (Sprite sprite in sprites)
@@ -161,7 +167,7 @@ public class BodyChunk : MonoBehaviour
             return;
         }
         _position += step;
-        if (_rolls) _roll -= Vector3.Dot(step, Quaternion.Euler(0f, FacingYaw(), 0f) * Vector3.right) / _radius * Mathf.Rad2Deg;
+        if (_rolls && !_upright) _roll -= Vector3.Dot(step, Quaternion.Euler(0f, FacingYaw(), 0f) * Vector3.right) / _radius * Mathf.Rad2Deg;
 
         // Over an edge.
         if (!Physics.Raycast(_position, Vector3.down, out RaycastHit ground, _radius + 0.3f, _level, QueryTriggerInteraction.Ignore)

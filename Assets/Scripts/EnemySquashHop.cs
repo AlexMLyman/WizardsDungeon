@@ -22,6 +22,8 @@ public class EnemySquashHop : MonoBehaviour
     [SerializeField] private float walkStretchAmount = 0.08f;
     [Tooltip("Squashes towards its feet instead of its middle. For anything that squashes a lot while standing on the floor.")]
     [SerializeField] private bool keepFeetDown = false;
+    [Tooltip("For slimes that get about in bounces (EnemyBrain's Hop Height): how far it squashes flat on landing and stretches tall on take-off, as a share of its size.")]
+    [SerializeField, Range(0f, 0.8f)] private float bounceSquash = 0f;
 
     [Header("Attack")]
     [Tooltip("How far the sprite squashes down, feet planted, while EnemyBrain winds up. Below 0 it stretches up.")]
@@ -86,7 +88,8 @@ public class EnemySquashHop : MonoBehaviour
         if (pop < 1f) transform.localPosition += Vector3.up * (_popHeight * Mathf.Sin(pop * Mathf.PI) / transform.parent.lossyScale.y);
         if (_brain == null || _brain.Air <= 0f) return;
         // A leap is on top of everything else, and comes down exactly when the brain says so.
-        transform.localPosition = new Vector3(transform.localPosition.x, (_look != null && _look.LeansFromFeet ? transform.localPosition.y : _basePosition.y) + _brain.Air / transform.parent.lossyScale.y, transform.localPosition.z);
+        bool fromPose = (_look != null && _look.LeansFromFeet) || _brain.Hops; // keeps the squash's lift
+        transform.localPosition = new Vector3(transform.localPosition.x, (fromPose ? transform.localPosition.y : _basePosition.y) + _brain.Air / transform.parent.lossyScale.y, transform.localPosition.z);
     }
 
     // Billboard turns it around its pivot, which is well above its feet. This moves it so that it leans from its feet
@@ -113,6 +116,16 @@ public class EnemySquashHop : MonoBehaviour
         bool isWalking = _brain != null && _brain.enabled && _brain.IsMoving;
 
         if (UpdateAttackPose()) return;
+
+        if (_brain != null && _brain.Bouncing && bounceSquash > 0f)
+        {
+            // Keeps its volume, roughly: as tall as it stretches, it gets that much thinner. Update lifts it by the brain's Air.
+            float stretch = _brain.HopStretch * bounceSquash;
+            float scaleY = 1f + stretch, scaleXZ = 1f / Mathf.Sqrt(Mathf.Max(0.2f, scaleY));
+            transform.localScale = new Vector3(_baseScale.x * scaleXZ, _baseScale.y * scaleY, _baseScale.z * scaleXZ);
+            transform.localPosition = _basePosition + Vector3.up * (_baseScale.y * (scaleY - 1f) * 0.5f);
+            return;
+        }
 
         if (isWalking)
         {

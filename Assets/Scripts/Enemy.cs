@@ -480,6 +480,8 @@ public class Enemy : MonoBehaviour, IDamageable
     {
         float air = _sprite != null ? _sprite.transform.position.y - transform.position.y : 0f; // partway through a leap
         StopActing();
+        Vector3 launch = Vector3.ClampMagnitude(hitDirection.normalized * force * deathForceMultiplier / _rigidbody.mass, maxLaunch);
+        if (TryGetComponent(out SlimeSplit split)) split.Split(launch); // however it dies, short of lava
         if (!IsFrozen && _sprite != null && TryGetComponent(out Poisoned poisoned) && poisoned.Poisoning)
         {
             // Died of poison: it melts into a puddle.
@@ -498,7 +500,26 @@ public class Enemy : MonoBehaviour, IDamageable
             Destroy(gameObject);
             return;
         }
-        Vector3 launch = Vector3.ClampMagnitude(hitDirection.normalized * force * deathForceMultiplier / _rigidbody.mass, maxLaunch);
+        if (split != null && _sprite != null)
+        {
+            // A slime leaves no body: it bursts into goo, and a big one gushes out to both sides as it splits.
+            if (gouts != null)
+            {
+                float gush = Mathf.Max(split.Gush, Mathf.InverseLerp(10f, 42f, launch.magnitude));
+                if (_parts == null) Splatter.Kill(transform.position, launch, gush, Stuffing, _sprite.sharedMaterial, groundLayerMask); // Break throws its own
+                Stuffing less = Stuffing;
+                less.mess *= 0.35f;
+                for (int i = 0; i < split.MoreGouts; i++)
+                {
+                    Vector3 side = split.Across * (i % 2 == 0 ? 1f : -1f);
+                    Splatter.Kill(transform.position + side * 0.7f + Vector3.up * Random.Range(-0.2f, 0.3f), launch + side * 6f, gush, less, _sprite.sharedMaterial, groundLayerMask);
+                }
+            }
+            if (_parts != null) _parts.Break(_sprite, hitPoint, launch, -Physics.gravity.y * bodyGravity, groundLayerMask, Stuffing); // a small one leaves blobs of itself behind
+            GameEventManager.EnemyKilled();
+            Destroy(gameObject);
+            return;
+        }
         bool whole = _parts != null && _sprite != null && !ComesApart(hitPoint, launch.magnitude, pushed);
         if (_parts != null && _sprite != null && !whole)
         {

@@ -94,6 +94,14 @@ public class ArenaWaves : MonoBehaviour
         }
     }
 
+    // A slime that splits leaves its wave with more to kill, not fewer.
+    private void OnEnable() => SlimeSplit.Born += CountIn;
+    private void OnDisable() => SlimeSplit.Born -= CountIn;
+    private void CountIn(Enemy parent, Enemy child)
+    {
+        if (_alive.Contains(parent)) _alive.Add(child);
+    }
+
     private IEnumerator WaitForClear()
     {
         while (_alive.Count > 0)

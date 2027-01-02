@@ -20,6 +20,12 @@ Loot got sorted: pots and barrels always drop something. Pots are coins and food
 
 Special items: one slot, found once in a while, used up when you use them. The weapon special moved to the left trigger, and the left bumper is saved for the special item. Nothing else is decided, not even whether the scroll is one. I really wanted a crystal ball, and neither art pack has one, so we drew it. It went from a violet ball on a gold stand, to no stand, to rings of mist that looked like Saturn, to a glossy pearl-white ball. Opal flashes looked like sprinkles, so it's plain for now.
 
+Then enemies, finally. Before the health and damage rework, I want to know what the whole roster looks like, so we laid out all three 32 Rogues sheets. Most of the monster sheet should end up in the game, plus some of the people from the rogues sheet (bandits, a shield knight, cultists, rival wizards). Hardly any animals. I also want a lich you can't kill until you kill the little familiar bound to it.
+
+Slimes first, since they're the easiest. The big slime splits into two small ones when you kill it, and they go flying off to either side. They only get about by bouncing: squash flat, spring up tall, land with a splat. They hurt you by pouncing on you, and a pounce poisons you for a few ticks (on trial). Round by round: the first bounce was too floaty, then they were too fast twice over, so now they creep along and bounce slowly. Every hit knocks green flecks off them, and splitting gushes goo out both sides. The small ones leave little blobs of slime behind. We drew four little drops. Lying flat, they disappeared into the goo completely, so now they fly farther and land sitting upright, facing you, without rolling. The merged slime bodies are next.
+
+The rune ward's recharge changed too: after it goes off, the five points of the star light up one at a time, then it's ready again.
+
 ## 2026-12-31: Poison, bricks, torches and locked doors
 
 With the weapons mostly done, it was time for the to-do list.

@@ -25,6 +25,10 @@ public class BodyParts : MonoBehaviour
     [SerializeField] private Joint[] joints;
     [Tooltip("Rolls along the floor and ends up the right way round to look at, instead of lying flat. -1 for none.")]
     [SerializeField] private int roundPart = -1;
+    [Tooltip("Every part that flies off alone rolls and ends up facing the player, like Round Part. For slime blobs, which can't be seen lying flat.")]
+    [SerializeField] private bool allRound = false;
+    [Tooltip("With All Round: they never turn, in the air or along the floor, and sit the right way up where they stop.")]
+    [SerializeField] private bool upright = false;
 
     [Header("How Far It Breaks Up")]
     [Tooltip("The launch speeds of the weakest and hardest hits, in m/s.")]
@@ -125,8 +129,8 @@ public class BodyParts : MonoBehaviour
             if (Physics.SphereCast(middle, 0.35f, apart, out RaycastHit wall, apart.magnitude, level, QueryTriggerInteraction.Ignore)) at = middle + apart.normalized * wall.distance;
             if (Physics.Linecast(middle, at, level, QueryTriggerInteraction.Ignore)) at = middle; // the middle was already touching one
 
-            bool rolls = sprites.Count == 1 && sprites[0] == (roundPart >= 0 ? cut.sprites[roundPart] : null);
-            new GameObject("Chunk").AddComponent<BodyChunk>().Setup(sprites, area, source, at, velocity, gravity, rolls, level, stuffing);
+            bool rolls = sprites.Count == 1 && (allRound || sprites[0] == (roundPart >= 0 ? cut.sprites[roundPart] : null));
+            new GameObject("Chunk").AddComponent<BodyChunk>().Setup(sprites, area, source, at, velocity, gravity, rolls, level, stuffing, rolls && upright);
         }
         if (stuffing.gouts != null) Splatter.Kill(middle, launch, hardness, stuffing, source.sharedMaterial, level);
         else stuffing.Throw(middle, launch + Vector3.up * launch.magnitude * 0.3f, 8 + broken * 4);

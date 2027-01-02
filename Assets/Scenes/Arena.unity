@@ -7475,6 +7475,7 @@ MonoBehaviour:
   farDim: 0.45
   stiffness: 45
   damping: 6
+  sideways: 0.5
   resolution: 2
   bob: 0.8
   bobTime: 1.6
@@ -15909,6 +15910,7 @@ MonoBehaviour:
   - {fileID: 2640859743209750873, guid: 35e32c85ca7e34645a9e828b899195fd, type: 3}
   - {fileID: 8624299776807370799, guid: 91cfbcfe84f04e34592166873fb1a783, type: 3}
   - {fileID: 4430424848965414394, guid: bc49af425f2b7c74c811599696bc102e, type: 3}
+  - {fileID: 2640859743209750873, guid: 1c7100917b703e94aafebf8f85b18c10, type: 3}
   steadyFewest: 1
   steadyMost: 3
   waves:
@@ -20449,6 +20451,8 @@ MonoBehaviour:
   switchWeaponLeft: 0
   switchWeaponRight: 0
   sprintActive: 0
+  sprintStopDelay: 0.1
+  sprintReleaseBounce: 0.06
   analogMovement: 0
   cursorLocked: 0
   cursorInputForLook: 1

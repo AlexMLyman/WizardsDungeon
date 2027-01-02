@@ -102,6 +102,9 @@ public class EnemyBrain : MonoBehaviour
     [Tooltip("How close it has to pass to hurt the player, measured from middle to middle.")]
     [SerializeField] private float lungeReach = 1.4f;
     [SerializeField] private float lungeDamage = 15f;
+    [Tooltip("For slimes: a lunge that lands also poisons the player for this many ticks, one at once and one a second after. 0 for none.")]
+    [SerializeField, Min(0)] private int poisonTicks = 0;
+    [SerializeField] private float poisonDamage = 3f;
     [Tooltip("The part of the windup during which it still follows the player. After that, stepping aside dodges it.")]
     [SerializeField, Range(0f, 1f)] private float aimsUntil = 0.4f;
     [Tooltip("How long it's worn out afterwards.")]
@@ -151,6 +154,12 @@ public class EnemyBrain : MonoBehaviour
 
     [Tooltip("Shambling, for zombies: 0 walks smoothly; above 0 it limps, tipping over in lurches, and 1 stops completely between steps.")]
     [SerializeField, Range(0f, 1f)] private float lurch = 0f;
+
+    [Header("Bouncing (slimes)")]
+    [Tooltip("For slimes: it only gets about in bounces this high, in meters, sitting squashed on the floor between them. 0 walks.")]
+    [SerializeField] private float hopHeight = 0f;
+    [Tooltip("The part of each bounce it spends sitting on the floor.")]
+    [SerializeField, Range(0.1f, 0.8f)] private float hopRest = 0.4f;
 
     /// <summary>Makes this one chase faster or slower than the others.</summary>
     public void ScaleChase(float by) => chaseSpeed *= by;
@@ -202,11 +211,36 @@ public class EnemyBrain : MonoBehaviour
         return t < 1f ? Mathf.SmoothStep(0f, 1.08f, t) : Mathf.SmoothStep(1.08f, 1f, (t - 1f) * 1.5f);
     }
 
+    public bool Hops => hopHeight > 0f;
+    // A bounce is one walk cycle: sitting for hopRest of it, then in the air.
+    private bool InHopAir => Hops && Stride >= hopRest;
+    private float HopAirT => (Stride - hopRest) / (1f - hopRest);
+    private bool Walking => _state < State.Windup || _state == State.Panic;
+    /// <summary>In the middle of getting about by bouncing, on the floor or in the air.</summary>
+    public bool Bouncing => Hops && enabled && Walking && (IsMoving || InHopAir);
+
+    /// <summary>
+    /// For EnemySquashHop, over one bounce: -1 is squashed flat, 1 stretched tall. It lands flat, gathers itself up,
+    /// shoots up tall, rounds out at the top and stretches a little again as it falls.
+    /// </summary>
+    public float HopStretch
+    {
+        get
+        {
+            if (!Bouncing) return 0f;
+            if (!InHopAir) return -Mathf.Sin(Mathf.PI * Mathf.Sqrt(Stride / hopRest));
+            float u = HopAirT;
+            return 0.9f * (1f - u) * (1f - u) + 0.35f * u * u * u * u;
+        }
+    }
+
     // Speeds up as it throws its weight onto a leg, more on the good one. Averages out at 1.
+    // A slime only moves while it's in the air.
     private float StepPush
     {
         get
         {
+            if (Hops) return InHopAir ? 1f / (1f - hopRest) : 0f;
             if (lurch <= 0f) return 1f;
             float s = Stride, push = s < 0.35f ? Mathf.Sin(s / 0.35f * Mathf.PI)
                 : s >= BadLegFrom && s < BadLegFrom + 0.5f ? Mathf.Sin((s - BadLegFrom) / 0.5f * Mathf.PI) * 0.837f : 0f;
@@ -255,9 +289,10 @@ public class EnemyBrain : MonoBehaviour
     private bool HoppingBack => _state == State.Recover && hopBackSpeed > 0f && _stateTimer < hopBackTime;
 
     /// <summary>How far off the ground a leap has it, in meters. Only the sprite goes up; EnemySquashHop does it.</summary>
-    public float Air => !enabled || leapHeight <= 0f ? 0f
-        : _state == State.Lunge ? Arc(_stateTimer / lungeTime) * leapHeight
-        : HoppingBack ? Arc(_stateTimer / hopBackTime) * leapHeight * 0.5f : 0f;
+    public float Air => !enabled ? 0f
+        : leapHeight > 0f && _state == State.Lunge ? Arc(_stateTimer / lungeTime) * leapHeight
+        : leapHeight > 0f && HoppingBack ? Arc(_stateTimer / hopBackTime) * leapHeight * 0.5f
+        : Walking && InHopAir ? Arc(HopAirT) * hopHeight : 0f;
     private static float Arc(float t) => Mathf.Max(0f, 4f * t * (1f - t));
     public Vector3 FirePoint
     {
@@ -367,7 +402,7 @@ public class EnemyBrain : MonoBehaviour
         // Advanced here (render rate) rather than in FixedUpdate, since that's how
         // Billboard/EnemySquashHop consume it - keeps the visual smooth regardless of the
         // physics tick rate.
-        if (IsMoving)
+        if (IsMoving || (InHopAir && Walking)) // a bounce, once begun, is finished
         {
             WalkPhase += Dt * walkAnimSpeed * _pace * (_speed / Mathf.Max(0.1f, moveSpeed));
         }
@@ -451,18 +486,21 @@ public class EnemyBrain : MonoBehaviour
         else
         {
             Vector3 goal = new Vector3(_target.x, current.y, _target.z);
-            Vector3 step = Vector3.MoveTowards(current, goal, _speed * StepPush * FixedDt) - current;
+            float push = StepPush;
+            Vector3 step = Vector3.MoveTowards(current, goal, _speed * push * FixedDt) - current;
             Vector3 apart = StepApart(current);
             // Being pushed into a wall by a neighbour mustn't stop it walking, or a crowd jams in doorways.
             // Failing that, slide along the wall, to get round corners.
-            if (!TryMove(step + apart, ref next) && !TryMove(step, ref next)
+            if (push <= 0f) TryMove(apart, ref next); // a slime sitting between bounces
+            else if (!TryMove(step + apart, ref next) && !TryMove(step, ref next)
                 && !TryMove(new Vector3(step.x, 0f, 0f), ref next) && !TryMove(new Vector3(0f, 0f, step.z), ref next))
             {
                 _target = current; // blocked, so pick somewhere else
                 TryMove(apart, ref next);
             }
         }
-        IsMoving = (_state < State.Windup || _state == State.Panic || attack == Attack.Swing) && (next - current).sqrMagnitude > 0.00001f;
+        IsMoving = (_state < State.Windup || _state == State.Panic || attack == Attack.Swing)
+            && ((next - current).sqrMagnitude > 0.00001f || (Hops && !Arrived)); // sitting between bounces still counts
 
         // Follow ramps, and drop to the floor after being knocked off a ledge.
         LevelNav nav = LevelNav.Current;
@@ -635,7 +673,7 @@ public class EnemyBrain : MonoBehaviour
         Vector3 toPlayer = _player.position - transform.position;
         toPlayer.y = 0f;
         float distance = toPlayer.magnitude;
-        if (_stateTimer <= 0f && distance < lungeRange && MyTurn && PlayerIsLevel && Sees(lungeRange) && CanWalk(transform.position, transform.position + toPlayer * 0.6f))
+        if (_stateTimer <= 0f && distance < lungeRange && !InHopAir && MyTurn && PlayerIsLevel && Sees(lungeRange) && CanWalk(transform.position, transform.position + toPlayer * 0.6f))
         {
             _state = State.Windup;
             _stateTimer = 0f;
@@ -731,6 +769,7 @@ public class EnemyBrain : MonoBehaviour
         {
             _lungeDone = true;
             Hurt(lungeDamage, _lungeWay);
+            if (poisonTicks > 0 && _player.GetComponentInParent<PlayerStats>() is PlayerStats stats) stats.Poison(poisonDamage, poisonTicks - 1);
             if (shove > 0f && _player.GetComponentInParent<FirstPersonController>() is FirstPersonController player) player.Shove(_lungeWay * shove);
         }
         if (_stateTimer >= lungeTime) Recover();
