@@ -14,6 +14,11 @@ public class Chest : MonoBehaviour
     [SerializeField] private Sprite openSprite;
     [Tooltip("Everything in here comes out, one after another.")]
     [SerializeField] private List<GameObject> contents = new List<GameObject>();
+    [Tooltip("The chance it also holds one good magic item, picked from Bonus (Alex, 2027-01-01: chests are mostly gold, " +
+             "sometimes with a grenade or, later, a special item; the coins always come too).")]
+    [SerializeField, Range(0f, 1f)] private float bonusChance = 0.3f;
+    [Tooltip("One of these is picked at random. List one twice to make it twice as likely.")]
+    [SerializeField] private List<GameObject> bonus = new List<GameObject>();
     [SerializeField] private float throwDistance = 1.7f;
     [Tooltip("Loot lands to the left and right of the player, between these angles from straight ahead. " +
              "Anything thrown straight at the camera fills the screen.")]
@@ -48,12 +53,15 @@ public class Chest : MonoBehaviour
         towards.y = 0f;
         Vector3 from = sprite.bounds.center;
         StartCoroutine(Squash(0.22f, 0.85f, 1.3f));
-        for (int i = 0; i < contents.Count; i++)
+        var loot = new List<GameObject>(contents);
+        // The bonus comes out in the middle of the coins, so it lands near straight ahead.
+        if (bonus.Count > 0 && Random.value < bonusChance) loot.Insert(0, bonus[Random.Range(0, bonus.Count)]);
+        for (int i = 0; i < loot.Count; i++)
         {
             // Alternates between the two sides, working outwards.
-            float along = contents.Count > 1 ? i / (contents.Count - 1f) : 0f;
+            float along = loot.Count > 1 ? i / (loot.Count - 1f) : 0f;
             float angle = Mathf.Lerp(nearestAngle, widestAngle, along) * (i % 2 == 0 ? 1f : -1f);
-            LootToss.Throw(contents[i], from, Quaternion.Euler(0f, angle, 0f) * towards.normalized,
+            LootToss.Throw(loot[i], from, Quaternion.Euler(0f, angle, 0f) * towards.normalized,
                 throwDistance * Random.Range(0.85f, 1.15f), transform.parent);
             yield return new WaitForSeconds(0.05f);
         }

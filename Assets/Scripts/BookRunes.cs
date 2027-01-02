@@ -11,6 +11,9 @@ using UnityEngine;
 /// spring, so it bobs, but not exactly with it. Goes on the book, next to its MachineGun (with
 /// Recharges ticked) and SpriteRenderer. It writes only the ring's own objects, never the book's
 /// Transform: the ring is a sibling of the book, so the book's lean doesn't tip it either.
+/// The spring works in the space above the weapon holder's dash kick (Alex, 2027-01-01: the runes showed no
+/// secondary motion on a dash, because the kick moves the holder, which carried ring and book together), so a dash
+/// flings the ring behind the book and it swings back.
 /// The coins are drawn at twice the book's pixel resolution and move smoothly, not pixel by pixel
 /// (Alex, 2026-12-27), like the crimson staff special's finer dither.
 /// </summary>
@@ -38,6 +41,8 @@ public class BookRunes : MonoBehaviour
     [SerializeField] private float stiffness = 45f;
     [Tooltip("How quickly its swinging dies down.")]
     [SerializeField] private float damping = 6f;
+    [Tooltip("How much of the lag shows side to side (1 all of it). Up-down and in-out are kept whole (Alex, 2027-01-01: half).")]
+    [SerializeField, Range(0f, 1f)] private float sideways = 0.5f;
     [Tooltip("Coin pixels per book pixel: 2 draws them at twice the book's resolution.")]
     [SerializeField, Range(1, 4)] private int resolution = 2;
     [Tooltip("Each rune's own gentle bob, in the book's pixels, and seconds for one.")]
@@ -78,6 +83,7 @@ public class BookRunes : MonoBehaviour
     private float _ppu;
     private Transform _ring;
     private Vector3 _at, _vel;
+    private Transform _space;   // steady space for the spring: above the dash kick, else the book's parent
     private bool _snap = true;
     private float _turn;
     private int _lastFull = -1;
@@ -95,6 +101,8 @@ public class BookRunes : MonoBehaviour
         _ppu = _book.sprite.pixelsPerUnit;
         _ring = new GameObject("BookRunes").transform;
         _ring.SetParent(transform.parent, false);
+        var kick = GetComponentInParent<WeaponDashKick>();
+        _space = kick != null && kick.transform.parent != null ? kick.transform.parent : transform.parent;
         _ring.gameObject.layer = gameObject.layer;
         _empty = Coin(null, true);
         _flash = Coin(null, false, true);
@@ -130,8 +138,8 @@ public class BookRunes : MonoBehaviour
         _ring.gameObject.SetActive(shown);
         if (!shown) { _snap = true; return; }
 
-        // The rubber band: the ring chases the book's place, not its tilt.
-        Vector3 target = transform.localPosition;
+        // The rubber band: the ring chases the book's place, not its tilt, in the steady space.
+        Vector3 target = _space.InverseTransformPoint(transform.position);
         if (_snap || dt <= 0f) { _at = target; _vel = Vector3.zero; _snap = false; }
         else
         {
@@ -139,7 +147,9 @@ public class BookRunes : MonoBehaviour
             _vel += ((target - _at) * stiffness - _vel * damping) * step;
             _at += _vel * step;
         }
-        _ring.localPosition = _at;
+        Vector3 ringAt = _at;
+        ringAt.x = target.x + (_at.x - target.x) * sideways;
+        _ring.position = _space.TransformPoint(ringAt);
         _ring.localRotation = Quaternion.identity;
         _ring.localScale = transform.localScale;
 

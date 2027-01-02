@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// The amulet's special, Constellation (Alex, 2026-12-28). The amulet sparkles, so its special fills the room with stars.
-/// The Heavy action (Q, middle mouse, left bumper) spends a full mana bar. Timed in real seconds while the game is slowed:
+/// The Heavy action (Q, middle mouse, left trigger) spends a full mana bar. Timed in real seconds while the game is slowed:
 ///   1. Gather: the level goes dark (darkening means a special, Alex's rule) and the amulet's sparkles spread out from
 ///      you over every surface; constellations (familiar ones such as Orion and the Big Dipper, zodiac signs, and made-up
 ///      wizard figures: a key, an hourglass, a bat) draw themselves star by star across the ceiling and walls (CrimsonDark.hlsl, _DarkStyle 4). The

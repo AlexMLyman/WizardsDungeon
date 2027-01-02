@@ -959,15 +959,21 @@ private void Move()
     // Hurts, and throws the player back up with full control and a fresh dash, so they can get to safety.
     private void TouchLava(Lava lava){
         if (_isBouncing) return; // already on the way up
+        Bounce(lava.settings.bounceHeight);
+        lava.Splash(transform.position);
+        if (playerStats != null) playerStats.TakeDamage(lava.settings.damage, Vector3.up, ScreenFeedback.Kind.Lava);
+    }
+
+    /// <summary>Thrown straight up to about this height, whether or not jump is held, with full control and a fresh
+    /// dash: lava's bounce, also used by rune wards (Alex, 2027-01-01).</summary>
+    public void Bounce(float height){
         _isBouncing = true;
         _isDashing = _isMantling = _isLockedInLaunch = false;
         _airDashesUsed = 0;
         _dashCooldownTimer = 0f;
         jumpBufferCounter = 0f;
         lastGroundedTime = -99f;
-        _verticalVelocity = Mathf.Sqrt(2f * lava.settings.bounceHeight * -Gravity * riseGravityMultiplier);
-        lava.Splash(transform.position);
-        if (playerStats != null) playerStats.TakeDamage(lava.settings.damage, Vector3.up, ScreenFeedback.Kind.Lava);
+        _verticalVelocity = Mathf.Sqrt(2f * height * -Gravity * riseGravityMultiplier);
     }
 
     /// <summary>Stuck for a moment, then slow and unable to dash until the time is up. The push spell breaks it.

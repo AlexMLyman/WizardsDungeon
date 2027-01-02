@@ -131,6 +131,8 @@ public static class HallsSetup
         Put("Props/Barrel", Centre(1, 11), 0, "Barrel");
         Put("Props/BarrelDark", Centre(2, 11), 0, "Barrel Dark");
         Put("Props/Chest", Centre(3, 11), 0, "Chest");
+        Put("Props/Coffin", Centre(1, 12), 0, "Coffin");   // spawner (2027-01-01)
+        Put("Props/Pentagram", Centre(3, 13), 0, "Pentagram");   // decorative, off-white
         Put("Props/Pot", Centre(1, 13), 0, "Pot");
         Put("Props/Pot", Centre(1, 14), 0, "Pot");
         Put("Props/Brazier", Centre(4, 12), 0, "Brazier (lit)");
@@ -153,7 +155,8 @@ public static class HallsSetup
             var e = (GameObject)PrefabUtility.InstantiatePrefab(P(enemies[i]), scene);
             e.name = enemies[i]; e.transform.position = Centre(1 + (i % 4), 1 + (i / 4) * 2) + Vector3.up * P(enemies[i]).transform.position.y;   // the prefab's height, as ArenaWaves spawns them
         }
-        Put("HealthPotion", Centre(12, 2) + up, 0, "Health Potion");   // the spare room (north east, open): free for the next features
+        Put("HealthPotion", Centre(12, 2) + up, 0, "Health Potion");   // the spare room (north east, open)
+        foreach (var (c, r) in new[] { (11, 3), (13, 3), (12, 1) }) Put("Props/RuneWard", Centre(c, r), 0, "Rune Ward");   // rune wards (2027-01-01)
 
         // The player starts at the south of the start room, facing north.
         var player = Object.FindFirstObjectByType<FirstPersonController>().transform;

@@ -208,12 +208,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Breakable
   sprite: {fileID: 6517947385662022597}
   breakEffect: {fileID: 4054018700796022231, guid: 14462680f30626943b83a78b52a310d2, type: 3}
-  dropChance: 0.35
+  dropChance: 1
   drops:
-  - {fileID: 8426222888651256294, guid: 1586bd8f5f2ab56449a04ae60007e3b0, type: 3}
-  - {fileID: 8426222888651256294, guid: 1586bd8f5f2ab56449a04ae60007e3b0, type: 3}
-  - {fileID: 8426222888651256294, guid: 1586bd8f5f2ab56449a04ae60007e3b0, type: 3}
-  - {fileID: 8426222888651256294, guid: 1586bd8f5f2ab56449a04ae60007e3b0, type: 3}
   - {fileID: 8426222888651256294, guid: 1586bd8f5f2ab56449a04ae60007e3b0, type: 3}
   - {fileID: 497746417043206029, guid: f4afe7d53df25b24c8172538329d36bb, type: 3}
   - {fileID: 5049034517678769196, guid: a1c4e7d2935b4f08b6d1c2e3f4a50617, type: 3}

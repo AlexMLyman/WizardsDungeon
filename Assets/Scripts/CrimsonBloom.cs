@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 /// <summary>
-/// The starting staff's special (Alex, 2026-12-26): the Heavy action (Q, middle mouse, left bumper) spends a full
+/// The starting staff's special (Alex, 2026-12-26): the Heavy action (Q, middle mouse, left trigger) spends a full
 /// mana bar. Four beats, timed in real seconds while the game itself is slowed right down:
 ///   1. Gather: the level goes dark (dithered, not red: CrimsonDark.hlsl), the staff rises and its halo swells,
 ///      and motes stream in from all over the room into the gem.

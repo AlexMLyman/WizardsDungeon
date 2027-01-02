@@ -12266,6 +12266,8 @@ MonoBehaviour:
   manaAmount: 0
   scoreAmount: 0
   isKey: 0
+  keyKind: 0
+  specialItem: {fileID: 0}
   potion: 
   curesPoison: 0
   poisonImmunity: 0
@@ -22230,6 +22232,8 @@ MonoBehaviour:
   manaAmount: 25
   scoreAmount: 0
   isKey: 0
+  keyKind: 0
+  specialItem: {fileID: 0}
   potion: 
   curesPoison: 0
   poisonImmunity: 0
@@ -33476,6 +33480,70 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1326873212}
   m_Mesh: {fileID: 230125634}
+--- !u!1 &1332458676
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1332458678}
+  - component: {fileID: 1332458677}
+  m_Layer: 0
+  m_Name: Pixel HUD
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1332458677
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1332458676}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e7f480ff43007d4a9317580a86feb88, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PixelHUD
+  pixelsTall: 270
+  font: {fileID: 11400000, guid: aca83c76aebabb249ba60e6fb4cebe78, type: 2}
+  textSize: 17
+  backdrop: 0.55
+  backdropFade: 7
+  potionScale: 1.5
+  readinessBar: 1
+  readyWidth: 40
+  readyHeight: 3
+  readyOffsetX: 0
+  readyFromBottom: 5
+  coinIcon: {fileID: -309047061, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
+  keyIcon: {fileID: -2136722571, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
+  metalKeyIcon: {fileID: -578315551, guid: 12f84ac8573885a43bf14e5fb70cddb1, type: 3}
+  hide:
+  - {fileID: 261228236}
+  - {fileID: 1626258516}
+  - {fileID: 1867487487}
+  - {fileID: 1234704893}
+  - {fileID: 2051020966}
+--- !u!4 &1332458678
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1332458676}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1333869145
 GameObject:
   m_ObjectHideFlags: 0
@@ -36802,6 +36870,8 @@ MonoBehaviour:
   manaAmount: 0
   scoreAmount: 10
   isKey: 0
+  keyKind: 0
+  specialItem: {fileID: 0}
   potion: 
   curesPoison: 0
   poisonImmunity: 0
@@ -39716,6 +39786,8 @@ MonoBehaviour:
   switchWeaponLeft: 0
   switchWeaponRight: 0
   sprintActive: 0
+  sprintStopDelay: 0.1
+  sprintReleaseBounce: 0.06
   analogMovement: 0
   cursorLocked: 0
   cursorInputForLook: 1
@@ -40354,6 +40426,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::EnvironmentPalette
   tileColor: {r: 0.745283, g: 0.745283, b: 0.745283, a: 1}
+  flame: 0
+  customFlame: []
   glowColor: {r: 1, g: 0.627451, b: 0.3137255, a: 1}
   glowStrength: 0.7
 --- !u!4 &1685632574
@@ -49351,3 +49425,4 @@ SceneRoots:
   - {fileID: 65402338}
   - {fileID: 2232384911412483915}
   - {fileID: 1685632574}
+  - {fileID: 1332458678}

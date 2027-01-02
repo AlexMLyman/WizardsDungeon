@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 /// <summary>
 /// The book's special, Rune Torrent (Alex, 2026-12-27): its own shot turned up to 11 for a couple of seconds.
 /// Mechanically unlike the other two, which find every enemy for you: here you aim. The Heavy action (Q, middle
-/// mouse, left bumper) spends a full mana bar. Timed in real seconds while the game is slowed:
+/// mouse, left trigger) spends a full mana bar. Timed in real seconds while the game is slowed:
 ///   1. Gather: the level goes dark (the crimson staff's dither, but with gold runes raining down the walls), gold rune marks
 ///      scorch into the walls around you, the book rises and its orbit spins up, widens and flickers white.
 ///   2. Torrent: the book fires by itself, a stream of runes twice the size that hit far harder and push far

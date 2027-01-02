@@ -2,13 +2,23 @@
 
 A diary of making the game, to look back on when it's time to write about it and publish it. Newest entry first.
 
-## 2027-01-01: Buttons, and a level to test everything in
+## 2027-01-01: Buttons, rune wards, coffins and a crystal ball
 
 First day of the year. The weapon-ready bar under the weapon was too loud once it looked like the armor bar, so it's dimmer now, and the health and mana bars are a couple of pixels shorter.
 
 Then the next kind of lock. The Kenney lever and rune ring didn't match the 32 Rogues art at all, so the button is the 32 Rogues pressure plate put on the wall, with a grey rim to match the doors. I tried runes on it, but plain looked better. You shoot it. At first the pressed one was brighter than the unpressed one, which is backwards, so now it flashes white, swells a little, and stays dark and pushed in. Its door doesn't use a flame in the socket like the torch door does; it gets a little blue light instead.
 
 Instead of piling every test into the Arena, there's now a Halls level: a corridor with rooms off it, one for each thing. You start with the gold key. The key door opens a lava room with the metal key past the lava. The metal key opens the prison gate to a poison room with the scroll in it. Two braziers in the hall open the torch door. The button opens a room with one of every enemy. The first version was funny: it looked right but still had the Arena's collisions, so you bumped into walls that weren't there and walked through ones that were. Then the enemies were buried up to their waists. Both fixed, and the torches are back to orange and mana isn't infinite here.
+
+Later: rune wards. A burning pentagram on the floor (the 32 Rogues one, redrawn round) with embers coming off it so you can see it across a room. Step on it and it winds up, then blasts you into the air. The first blast was sparks plus a ring skidding out along the floor, and I didn't like it. The wind-up was too short to react to. Now it's 0.8 seconds with a fountain of sparks building up, then a pillar of fire and a puff of smoke that floats up. The smoke went through brown squares (gross) before it became white and grey puffs. Funny moment: the smoke stayed brown after the fix, because Unity had kept the old brown colour in memory. Renaming the setting fixed it.
+
+Sprint had been bugging me: a light tap on the stick sometimes didn't start sprinting. It took three guesses. A log finally showed it: the DualSense's stick click bounces when you let go, pressing a second time 5 milliseconds later, which switched sprint straight back off. Now presses right after a release are ignored. (Claude also broke the build once with a one-line typo. Unity wouldn't even compile.)
+
+Coffins are spawners now, like Gauntlet's. A coffin stands shut until you hit it. Then the lid swings open, a grey light glows inside, and a zombie climbs out every few seconds. Three more hits crack it and dim the light, then it smashes. The first damage idea, chunks bitten out, looked like it was disintegrating, so it's cracks along the wood. The green glow read as poison, so it's grey. There's also a plain off-white pentagram on the floor as decoration (off-white means you can't interact with it).
+
+Loot got sorted: pots and barrels always drop something. Pots are coins and food. The light barrel is health, the dark barrel is magic (mana or a grenade). Chests are mostly gold, sometimes with a grenade too. The pixel HUD is in the Starter level now, and trying a special without enough mana blinks the empty part of the mana bar. The book's floating runes now swing behind it when you dash (half as much sideways).
+
+Special items: one slot, found once in a while, used up when you use them. The weapon special moved to the left trigger, and the left bumper is saved for the special item. Nothing else is decided, not even whether the scroll is one. I really wanted a crystal ball, and neither art pack has one, so we drew it. It went from a violet ball on a gold stand, to no stand, to rings of mist that looked like Saturn, to a glossy pearl-white ball. Opal flashes looked like sprinkles, so it's plain for now.
 
 ## 2026-12-31: Poison, bricks, torches and locked doors
 

@@ -184,6 +184,11 @@ MonoBehaviour:
   - {fileID: 497746417043206029, guid: f4afe7d53df25b24c8172538329d36bb, type: 3}
   - {fileID: 8426222888651256294, guid: 1586bd8f5f2ab56449a04ae60007e3b0, type: 3}
   - {fileID: 5538477817470773421, guid: b424bfb043bcebf4987905bc999d3e0d, type: 3}
+  bonusChance: 0.3
+  bonus:
+  - {fileID: 5049034517678769196, guid: 577cb9c72c936c543a96ef17518d55f3, type: 3}
+  - {fileID: 5049034517678769196, guid: 1eb22167f98f6384988ade3531c77949, type: 3}
+  - {fileID: 5049034517678769196, guid: 6db6de740fe298c4fae52927510e99eb, type: 3}
   throwDistance: 1.7
   nearestAngle: 45
   widestAngle: 110

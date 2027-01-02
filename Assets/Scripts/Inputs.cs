@@ -16,7 +16,16 @@ public class Inputs : MonoBehaviour
     public bool switchWeaponLeft;
     public bool switchWeaponRight; 
     public bool sprintActive = false;
-    
+    // Renamed with new meanings (2027-01-01) so an open Editor doesn't keep the old values it had in memory.
+    [Tooltip("Sprint turns off once you've stopped moving for this long (s), so a one-frame dip through the stick's " +
+             "dead zone doesn't cancel it.")]
+    public float sprintStopDelay = 0.1f;
+    [Tooltip("A sprint click within this long (s) of letting go is ignored. The stick click bounces on release: the " +
+             "DualSense logged a phantom 4 ms press 5 ms after a release, which toggled sprint straight back off " +
+             "(Alex, 2027-01-01: light taps often didn't start a sprint; a firm hold did).")]
+    public float sprintReleaseBounce = 0.06f;
+    private float _stillFor, _sprintToggledAt = -10f, _sprintReleasedAt = -10f;
+
     [Header("Movement Settings")]
     public bool analogMovement;
 
@@ -28,12 +37,15 @@ public class Inputs : MonoBehaviour
     public void Move(InputAction.CallbackContext context)
     {
         move = context.ReadValue<Vector2>();
-        // If movement stops, disable sprint
-        if (move == Vector2.zero)
-        {
+    }
+
+    // Sprint stops when you've stood still for Sprint Stop Delay, counted from the later of when you stopped and when
+    // you clicked it on, so a click just before you push the stick still counts.
+    private void Update()
+    {
+        _stillFor = move == Vector2.zero ? _stillFor + Time.unscaledDeltaTime : 0f;
+        if (sprintActive && _stillFor >= sprintStopDelay && Time.unscaledTime - _sprintToggledAt >= sprintStopDelay)
             sprintActive = false;
-        }
-        // Update the sprint value, so the controller can read it
         sprint = sprintActive;
     }
 
@@ -62,11 +74,13 @@ public class Inputs : MonoBehaviour
     }
 
     public void Sprint(InputAction.CallbackContext context){
-        if (context.performed){
+        if (context.canceled) _sprintReleasedAt = Time.unscaledTime;
+        if (context.performed && Time.unscaledTime - _sprintReleasedAt >= sprintReleaseBounce){
             sprintActive = !sprintActive;
+            _sprintToggledAt = Time.unscaledTime;
         }
         sprint = sprintActive;
-        }
+    }
 
     public void Zoom(InputAction.CallbackContext context){
         zoom = context.ReadValueAsButton();

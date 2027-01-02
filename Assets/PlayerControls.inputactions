@@ -277,17 +277,6 @@
                 },
                 {
                     "name": "",
-                    "id": "c92446d0-9b53-44ea-b6b7-3debf38f4ee6",
-                    "path": "<Gamepad>/leftTrigger",
-                    "interactions": "",
-                    "processors": "",
-                    "groups": "",
-                    "action": "Zoom",
-                    "isComposite": false,
-                    "isPartOfComposite": false
-                },
-                {
-                    "name": "",
                     "id": "564463fb-0473-49cc-8d6e-98e50ea6b61a",
                     "path": "<Mouse>/rightButton",
                     "interactions": "",
@@ -410,7 +399,7 @@
                 {
                     "name": "",
                     "id": "67e3af5a-1750-4a75-8926-4a627dffdcf8",
-                    "path": "<Gamepad>/leftShoulder",
+                    "path": "<Gamepad>/leftTrigger",
                     "interactions": "",
                     "processors": "",
                     "groups": "",

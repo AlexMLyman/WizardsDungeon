@@ -276,8 +276,17 @@ public class PlayerStats : MonoBehaviour, IDamageable
         return _currentMana >= amount;
     }
 
-    /// <summary>Pays for a special: free with the Free Specials test switch, otherwise its cost in mana.</summary>
-    public bool SpendOnSpecial(float cost) => freeSpecials || ConsumeMana(cost);
+    /// <summary>Pays for a special: free with the Free Specials test switch, otherwise its cost in mana. When it can't,
+    /// notes the time, so the HUD can blink the mana bar's empty part (Alex, 2027-01-01).</summary>
+    public bool SpendOnSpecial(float cost)
+    {
+        if (freeSpecials || ConsumeMana(cost)) return true;
+        SpecialRefusedAt = Time.unscaledTime;
+        return false;
+    }
+
+    /// <summary>When a special was last refused for want of mana (unscaled time).</summary>
+    public float SpecialRefusedAt { get; private set; } = -10f;
 
     public bool ConsumeMana(float amount)
     {

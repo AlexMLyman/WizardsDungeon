@@ -220,9 +220,13 @@ public class PixelHUD : MonoBehaviour
     {
         float mana = _stats.Mana / Mathf.Max(1f, _stats.MaxMana);
         const int w = ManaW, hh = BarH;   // as long as the heart and health bar together (was 112 x 9)
-        Bar(_w - 6 - w, _h - 6 - hh, w, hh, mana, 0f, BlueRamp, mana >= 0.999f);
+        // Not enough mana for a special: the empty part blinks three times (Alex, 2027-01-01).
+        float since = Time.unscaledTime - _stats.SpecialRefusedAt;
+        bool blink = since < RefuseBlinkTime && ((int)(since / (RefuseBlinkTime / 6f)) & 1) == 0;
+        Bar(_w - 6 - w, _h - 6 - hh, w, hh, mana, 0f, BlueRamp, mana >= 0.999f, true, blink);
     }
 
+    private const float RefuseBlinkTime = 0.6f;
     private const int HealthW = 122, ManaW = 137, BarH = 11;   // two shorter (Alex, 2026-12-31)
 
     // A small bar under the weapon: fills as the weapon in hand gets ready to fire again, flashes white when it is.
@@ -402,8 +406,10 @@ public class PixelHUD : MonoBehaviour
     // A bar as pixel art: a black outline with its corners cut, a trough with a dither in it, and the fill shaded in
     // rows (lit top, a dithered step down to the shadow at the bottom) ending in a slanted, lit edge. Lost: a pale
     // chunk after the fill. Ready: a glint sweeping along it and the outline lit in its color.
-    private void Bar(int x, int y, int w, int h, float frac, float lost, Ramp ramp, bool ready, bool shine = true)
+    private void Bar(int x, int y, int w, int h, float frac, float lost, Ramp ramp, bool ready, bool shine = true, bool blinkEmpty = false)
     {
+        // A blink lights up the empty part (the trough, halfway to the ramp's light), so it reads as "this much is missing".
+        if (blinkEmpty) ramp.trough = Mix(ramp.trough, ramp.light, 0.55f);
         Color32 rim = ready ? (Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f ? ramp.light : ramp.mid) : Black;
         Fill(x - 1, y - 2, w + 2, 1, rim); Fill(x - 1, y + h + 1, w + 2, 1, rim);
         Fill(x - 2, y - 1, 1, h + 2, rim); Fill(x + w + 1, y - 1, 1, h + 2, rim);

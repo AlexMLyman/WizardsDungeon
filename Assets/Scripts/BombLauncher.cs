@@ -11,7 +11,7 @@ using UnityEngine.InputSystem;
 /// Weapon Damage and Impact Force are the whoosh's: what every enemy it reaches takes, once. The small zaps after
 /// it are set on the bomb prefab.
 /// (Hold-to-charge, fire-on-release was tried on 2026-12-22 and dropped.)
-/// Its special, Skyfall (the Heavy action: Q, the middle mouse button or the left bumper), spends a full mana bar:
+/// Its special, Skyfall (the Heavy action: Q, the middle mouse button or the left trigger), spends a full mana bar:
 /// the staff is raised and a storm cloud calls lightning down on every enemy in view (StormCall).
 /// </summary>
 public class BombLauncher : Weapon
